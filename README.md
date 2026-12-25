@@ -12,7 +12,7 @@ You need an Apple silicon Mac and [Node.js](https://nodejs.org). For Sage, also 
 
 ## Updates
 
-When a newer version is out, an arrow appears in the sidebar. Press it, then **Update**, then **Restart to update**. Your pages aren't touched. To know, the app asks GitHub which release is the latest when it opens and every six hours; nothing about you or your pages is sent. [CHANGELOG.md](CHANGELOG.md) says what changed.
+When a newer version is out, an arrow appears in the sidebar. Press it, then **Update**, then **Restart to update**. Your pages aren't touched. To know, the app asks GitHub which release is the latest when it opens and every six hours; nothing about you or your pages is sent. The [releases page](../../releases) says what changed in each.
 
 ## Your pages
 
