@@ -14,6 +14,12 @@ You need an Apple silicon Mac and [Node.js](https://nodejs.org). For Sage, also 
 
 When a newer version is out, an arrow appears in the sidebar. Press it, then **Update**, then **Restart to update**. Your pages aren't touched. To know, the app asks GitHub which release is the latest when it opens and every six hours; nothing about you or your pages is sent. The [releases page](../../releases) says what changed in each.
 
-## Your pages
+## Privacy
 
-Pages are kept on your Mac, in `~/Library/Application Support/afterthought`. When Sage reads a page, its words go to Claude or ChatGPT. Pictures and videos never do.
+Your journal lives on your Mac, in `~/Library/Application Support/afterthought`. There is no account, no tracking, and no afterthought server.
+
+- **Sage** is Claude or ChatGPT, through your own account. The words of a page go to the one you chose when you reflect on it, and after you write, to colour its ribbon. Sort into collections sends the words of all your pages. Pictures and videos are never sent. Set Sage to Off in Settings and nothing you write leaves your Mac.
+- **Dictation** may send your voice to Apple to be turned into text.
+- **Updates** ask GitHub for the newest version and send nothing about you or your pages.
+
+The app doesn't encrypt your pages, so keep a password on your Mac. The full page is in Settings, Privacy.
