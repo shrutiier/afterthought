@@ -18,7 +18,7 @@ When a newer version is out, an arrow appears in the sidebar. Press it, then **U
 
 Your journal lives on your Mac, in `~/Library/Application Support/afterthought`. There is no account, no tracking, and no afterthought server.
 
-- **Sage** is Claude or ChatGPT, through your own account. The words of a page go to the one you chose when you reflect on it, and after you write, to colour its ribbon. Sort into collections sends the words of all your pages. Pictures and videos are never sent. Set Sage to Off in Settings and nothing you write leaves your Mac.
+- **Sage** is Claude or ChatGPT, through your own account. The words of a page go to the one you chose when you reflect on it, and after you write, to file it under a feeling or a category of yours (Sage is told their names). When you click a ribbon on the memory tree, its page is sent once, to be summed up in a sentence. If you let Sage look back, it also reads your recent pages and some older ones together, once a day at most, when you open Looking back. Pictures and videos are never sent. Set Sage to Off in Settings and nothing you write leaves your Mac.
 - **Dictation** may send your voice to Apple to be turned into text.
 - **Updates** ask GitHub for the newest version and send nothing about you or your pages.
 
