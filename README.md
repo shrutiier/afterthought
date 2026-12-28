@@ -5,7 +5,7 @@ A quiet journal for your Mac, with Sage, a companion who reads a page when you a
 **[Download for Mac](../../releases/latest/download/afterthought.dmg)** · Apple silicon (M1 or newer) · [How to install](#install)
 
 <p align="center">
-  <a href="docs/journal.mp4"><img src="docs/journal.webp" alt="Writing a new page in afterthought: a few lines typed on the page, then in focus mode, then a short conversation with Sage about it, and the page saved to the wall with a ribbon in the colour of its mood" width="860"></a>
+  <img src="docs/journal.webp" alt="Writing a new page in afterthought: a few lines typed on the page, then in focus mode, then a short conversation with Sage about it, and the page saved to the wall with a ribbon in the colour of its mood" width="860">
 </p>
 
 ## What it does
@@ -18,10 +18,10 @@ A quiet journal for your Mac, with Sage, a companion who reads a page when you a
 - **Dark or light.** A very dark brown, or warm cream paper.
 
 <p align="center">
-  <a href="docs/memory-tree.mp4"><img src="docs/memory-tree.webp" alt="The memory tree in afterthought: a bare tree hung with coloured ribbons turns slowly, and clicking a golden ribbon opens a short summary of a birthday dinner" width="860"></a>
+  <img src="docs/memory-tree.webp" alt="The memory tree in afterthought: a bare tree hung with coloured ribbons turns slowly, and clicking a golden ribbon opens a short summary of a birthday dinner" width="860">
 </p>
 
-Watch in full quality: [writing and reflecting](docs/journal.mp4) (50 seconds), [the memory tree](docs/memory-tree.mp4) (36 seconds). The pages in both are made up, and so are Sage's replies.
+Download the full-quality videos: [writing and reflecting](docs/journal.mp4?raw=true) (50 seconds), [the memory tree](docs/memory-tree.mp4?raw=true) (36 seconds). The pages in both are made up, and so are Sage's replies.
 
 ## Install
 
