@@ -15,7 +15,7 @@ A quiet journal for your Mac, with Sage, a companion who reads a page when you a
 - **Sage.** Each page has a Reflection side. Sage reads the page, says what it notices and asks a question, and you can write back.
 - **Ribbons for moods.** Sage gives each page a ribbon for how it feels, from happy to low, and the light at the top of the page takes on its colours. Filter your pages by ribbon, or sort them into categories of your own.
 - **The memory tree.** In Looking back, every page is a ribbon on a tree. Turn it, zoom in, and click a ribbon to remember that day.
-- **Dark or light.** A very dark brown, or warm cream paper.
+- **Dark and warm.** A very dark brown, easy on the eyes at night. Light mode is coming soon.
 
 <p align="center">
   <img src="docs/memory-tree.webp" alt="The memory tree in afterthought: a bare tree hung with coloured ribbons turns slowly, and clicking a golden ribbon opens a short summary of a birthday dinner" width="860">

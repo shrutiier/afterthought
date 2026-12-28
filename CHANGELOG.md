@@ -2,6 +2,10 @@
 
 The newest version first. The app shows this list in Settings, and its first number is the app's version.
 
+## 1.4.2 - 2026-12-28
+
+- Light mode is taking a short break while it gets better. afterthought stays dark for now, and Settings shows light as coming soon.
+
 ## 1.4.1 - 2026-12-27
 
 - The light along the top of each page is softer, so your ribbons stand out more.

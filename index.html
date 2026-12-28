@@ -3,8 +3,7 @@
 <head>
 <script>
   // theme + writing size before first paint, so there's no flash
-  try { const st = JSON.parse(localStorage.getItem('settings') || '{}'); const t = st.theme || 'dark';
-    document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t;
+  try { const st = JSON.parse(localStorage.getItem('settings') || '{}'); document.documentElement.dataset.theme = 'dark';
     document.documentElement.dataset.size = st.size || 'm'; } catch {}
 </script>
 <meta charset="utf-8">
@@ -574,6 +573,11 @@
   .choices input:checked + span { background: var(--raised-2); color: var(--ink); box-shadow: 0 1px 2px var(--shade); }
   .choices span.ic { display: grid; place-items: center; width: 40px; height: 30px; padding: 0; }
   .choices span.ic svg { width: 16px; height: 16px; }
+  .choices .soon span { cursor: default; color: var(--quiet); }
+  .choices .soon svg { opacity: .45; }
+  .choices .soon::after { content: 'Coming soon'; position: absolute; bottom: calc(100% + 9px); left: 50%; padding: 7px 11px; border-radius: 9px; background: var(--pop); color: var(--ink);
+    box-shadow: 0 6px 18px -6px var(--shade); font: 500 12px/1 var(--sans); white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 4px); transition: opacity .25s, transform .25s; }
+  .choices .soon:hover::after { opacity: 1; transform: translate(-50%, 0); }
   .choices span.ic b { font: 400 14px/1 var(--serif); }
   .keys .choices input:focus-visible + span { outline: 2px solid var(--soft); outline-offset: 1px; }
   .set-row .picker { color: var(--ink); }
@@ -720,7 +724,7 @@
     <form class="wrap" id="settingsForm">
       <header class="all-head"><h1 id="setTitle" tabindex="-1">Settings</h1></header>
       <div class="set-group">
-        <div class="set-row"><strong>Theme</strong><div class="choices" role="radiogroup"><label title="System"><input type="radio" name="theme" value="system" aria-label="System"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="11" rx="2"/><path d="M9 20h6M12 16v4"/></svg></span></label><label title="Light"><input type="radio" name="theme" value="light" aria-label="Light"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg></span></label><label title="Dark"><input type="radio" name="theme" value="dark" aria-label="Dark"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span></label></div></div>
+        <div class="set-row"><strong>Theme</strong><div class="choices" role="radiogroup"><label class="soon"><input type="radio" name="theme" value="system" aria-label="System, coming soon" disabled><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="11" rx="2"/><path d="M9 20h6M12 16v4"/></svg></span></label><label class="soon"><input type="radio" name="theme" value="light" aria-label="Light, coming soon" disabled><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg></span></label><label title="Dark"><input type="radio" name="theme" value="dark" aria-label="Dark"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span></label></div></div>
         <div class="set-row"><strong>Writing size</strong><div class="choices" role="radiogroup"><label title="Small"><input type="radio" name="size" value="s" aria-label="Small"><span class="ic"><b style="font-size:11px">A</b></span></label><label title="Medium"><input type="radio" name="size" value="m" aria-label="Medium"><span class="ic"><b style="font-size:14px">A</b></span></label><label title="Large"><input type="radio" name="size" value="l" aria-label="Large"><span class="ic"><b style="font-size:18px">A</b></span></label></div></div>
       </div>
       <div class="set-group">
@@ -792,7 +796,7 @@
 const $ = (id) => document.getElementById(id);
 const LOGIN = { claude: 'To connect Sage to Claude, run this in Terminal:', codex: 'To connect Sage to ChatGPT, install the Codex app and run this in Terminal:' };
 const DEFAULTS = { theme: 'dark', size: 'm', tone: 'gentle', length: 'brief', memory: 'off', lang: '' };
-let settings = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('settings') || '{}') }; } catch { return { ...DEFAULTS }; } })();
+let settings = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('settings') || '{}'), theme: 'dark' }; } catch { return { ...DEFAULTS }; } })(); // light mode is off for now, whatever was saved
 const TONE = { gentle: 'Warm, mostly listens, one soft question.', curious: 'Asks more, helps you dig into why.', direct: 'Honest and plain, gently names what it notices.' };
 const LANGS = [['', 'Same as browser'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-IN', 'English (India)'], ['hi-IN', 'Hindi'], ['ta-IN', 'Tamil'], ['mr-IN', 'Marathi'],
   ['es-ES', 'Spanish'], ['fr-FR', 'French'], ['de-DE', 'German'], ['pt-BR', 'Portuguese'], ['ja-JP', 'Japanese'], ['zh-CN', 'Chinese']];
