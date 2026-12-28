@@ -9,7 +9,7 @@ DATA="$HOME/Library/Application Support/afterthought"
 TMP="$(mktemp -d)"
 
 echo "Building icon…"
-swift icon.swift "$TMP/icon.png"
+cp icon.png "$TMP/icon.png"
 mkdir "$TMP/icon.iconset"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$TMP/icon.png" --out "$TMP/icon.iconset/icon_${s}x${s}.png" >/dev/null

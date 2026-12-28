@@ -2,6 +2,10 @@
 
 The newest version first. The app shows this list in Settings, and its first number is the app's version.
 
+## 1.4.3 - 2026-12-28
+
+- A new app icon: a cream letter on warm dark brown, with a golden ribbon and a folded corner, like the pages inside.
+
 ## 1.4.2 - 2026-12-28
 
 - Light mode is taking a short break while it gets better. afterthought stays dark for now, and Settings shows light as coming soon.
