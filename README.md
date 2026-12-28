@@ -62,3 +62,41 @@ Your journal lives on your Mac, in `~/Library/Application Support/afterthought`.
 - **Updates** ask GitHub for the newest version and send nothing about you or your pages.
 
 The app doesn't encrypt your pages, so keep a password on your Mac. The full page is in Settings, Privacy.
+
+## Run from source
+
+Needs [Node.js](https://nodejs.org). There is nothing else to install.
+
+```sh
+git clone https://github.com/shrutiier/afterthought.git
+cd afterthought
+node server.js
+```
+
+Then open http://localhost:4321. Pages you write this way are kept in `entries.json` in that folder, apart from the app's, and git ignores them.
+
+To build the Mac app you also need Apple's command line tools (`xcode-select --install`). This puts it in the Applications folder inside your home folder, replacing a copy already there:
+
+```sh
+sh mac/build.sh
+```
+
+To run the tests, on a Mac:
+
+```sh
+node test.js
+```
+
+They use a throwaway journal and stand-ins for Claude and GitHub, so no account is touched.
+
+## Where things are
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | Everything you see: the pages, Sage, the memory tree, settings |
+| `server.js` | Keeps your pages on your Mac and passes them to Claude or ChatGPT when Sage is asked |
+| `update.js` | Checks for a new version and installs it |
+| `mac/` | The Mac app around it, its icon, and the build and release scripts |
+| `test.js` | The tests |
+| `fonts/` | Instrument Serif and Inter, under their [open licence](fonts/LICENSE.txt) |
+| `docs/` | The videos on this page |

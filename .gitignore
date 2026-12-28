@@ -1,0 +1,9 @@
+# your journal: running from source keeps it in this folder, and it must never be published
+entries.json*
+finds.json*
+/images/
+*.log
+
+dist/
+.claude/
+.DS_Store

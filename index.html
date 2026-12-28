@@ -1,0 +1,2179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+  // theme + writing size before first paint, so there's no flash
+  try { const st = JSON.parse(localStorage.getItem('settings') || '{}'); const t = st.theme || 'dark';
+    document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t;
+    document.documentElement.dataset.size = st.size || 'm'; } catch {}
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>afterthought</title>
+<style>
+  @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: swap; src: url(/fonts/InstrumentSerif-Regular.woff2) format('woff2'); }
+  @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url(/fonts/InstrumentSerif-Italic.woff2) format('woff2'); }
+  @font-face { font-family: 'Inter'; font-weight: 400 500; font-display: swap; src: url(/fonts/Inter.woff2) format('woff2'); }
+  /* afterthought
+     Type: two fonts, as mymind uses them: a serif (Louize; Instrument Serif stand-in) only for display, Inter for everything else.
+     Colour: neutral greys and soft white; the only colour is mymind-style multicolour light at the top of the page.
+     Interaction (after mymind): pill controls, soft fills on hover, slow eased fades. */
+  :root {
+    --base: #0C0806; --page: #0A0705; --raised: #1C1510; --raised-2: #281E17; --line: rgba(var(--fg), .07); /* translucent so it reads over the glow too */
+    --fg: 244, 234, 222; --ink-hi: #FFF8EF; --caret: #FFB65C; --shade: rgba(0, 0, 0, .5); --veil: rgb(12 8 6 / 75%); --glow: .32;
+    --write: 17px;
+    --ink: #DDD2C5; --cta: #A89785; --cta-hi: #B8A794; --plain: #7A6654; --plain-2: #54453A; --soft: #C2B4A4; --quiet: #A28F7C; --hint: #86735F;
+    --ok: #7FD8A4; --alert: #FF8A7A;
+    --serif: "Louize", "Instrument Serif", Georgia, serif; --sans: Inter, system-ui, sans-serif;
+    --rule: 30px; --rail: 68px; --col: 680px; --gutter: 48px; --bar: 44px;
+    /* faint paper grain, so surfaces feel like paper rather than glass */
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --slow: 700ms; --fast: 320ms; --ease: cubic-bezier(.16, 1, .3, 1); --ease-io: cubic-bezier(.65, 0, .35, 1);
+    color-scheme: dark;
+  }
+  /* light: the same notebook by daylight — clean warm cream, near-white cards, soft brown ink, a peach-to-lilac morning glow */
+  :root[data-theme="light"] {
+    --base: #F0E6D8; --page: #FBF6ED; --raised: #F3EADD; --raised-2: #EADFCF; --card: #FFFDF9; --pill: rgba(255, 253, 249, .85);
+    --fg: 92, 58, 30; --ink: #43352B; --cta: #75604F; --cta-hi: #655141; --plain: #C4AF99; --plain-2: #A8917A; --ink-hi: #2B1E14; --soft: #574739; --quiet: #6F5D4F; --hint: #806D5D;
+    --ok: #3E7F4F; --alert: #B5452F; --caret: #D0662E; --shade: rgba(96, 62, 34, .28); --veil: rgb(240 230 216 / 70%); --glow: .3;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .14 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    color-scheme: light;
+  }
+  :root[data-size="s"] { --write: 15px; --rule: 26px; }
+  :root[data-size="l"] { --write: 19px; --rule: 34px; }
+  body, main, .card, .msg.ai, #menu, dialog { transition: background-color var(--slow) var(--ease), color var(--slow) var(--ease); }
+  * { box-sizing: border-box; }
+  /* an app, not a document: only your writing and the AI's words can be selected */
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea, .msg, #body { -webkit-user-select: text; user-select: text; }
+  html, body { height: 100%; overscroll-behavior: none; } /* a sideways swipe shouldn't drag the whole window */
+  /* in the Mac app the window itself is see-through: the sidebar and frame show a blur of whatever is behind it */
+  .in-app body { background: rgba(14, 8, 4, .36); } /* a dark brown tint over the blur */
+  :root[data-theme="light"].in-app body { background: rgba(245, 232, 214, .4); } /* a cream tint over the blur */
+  /* a see-through title strip for the close / minimise buttons; sidebar and page start below it, on the same line */
+  .in-app .rail { padding-top: 48px; }
+  .in-app main { margin-top: 40px; }
+  body { margin: 0; background: var(--base); color: var(--soft); font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased;
+    display: grid; grid-template-columns: var(--rail) 1fr; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:disabled { cursor: default; }
+  /* no focus rings, except while moving around with the Tab key (html.keys) */
+  html:not(.keys) :focus { outline: none; }
+  .keys button:focus-visible, .keys input:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  ::selection { background: rgba(var(--fg), .22); color: var(--ink); }
+
+  /* ---------- pills ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 20px; border-radius: 999px;
+    font: 500 14px/1 var(--sans); white-space: nowrap;
+    transition: background var(--slow) var(--ease), color var(--slow) var(--ease), transform 300ms var(--ease), opacity var(--slow) var(--ease); }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+  .btn:disabled { opacity: .3; }
+  .btn.primary { background: var(--cta); color: var(--page); }
+  .btn.primary:hover:not(:disabled) { background: var(--cta-hi); }
+  .btn.secondary { color: var(--ink); box-shadow: inset 0 0 0 1px rgba(var(--fg), .16); }
+  .btn.secondary:hover:not(:disabled) { background: var(--raised); box-shadow: inset 0 0 0 1px rgba(var(--fg), .28); }
+  .btn.ghost { color: var(--quiet); padding: 0 14px; }
+  .btn.ghost:hover:not(:disabled) { background: var(--raised); color: var(--ink); }
+  .btn.icon { width: 36px; height: 36px; padding: 0; }
+  .btn.icon svg { width: 18px; height: 18px; }
+  /* listening: the mic softly breathes in the glow's warm colour */
+  @keyframes listen { 50% { box-shadow: 0 0 0 6px rgba(255, 89, 36, .12); } }
+  .mic.rec { color: #FF8A5C; background: rgba(255, 89, 36, .14); animation: listen 2.4s ease-in-out infinite; }
+
+  /* ---------- the rail: a slim spine with the name running up it, like a book's ---------- */
+  .rail { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 22px 0 16px; gap: 6px; }
+  .logo { writing-mode: vertical-rl; transform: rotate(180deg); font: 30px/1 var(--serif); color: var(--ink); letter-spacing: -.005em; padding: 8px 0; border-radius: 12px;
+    transition: color var(--slow) var(--ease); }
+  .logo:hover { color: var(--ink-hi); }
+  .rail .spacer { flex: 1; }
+  .rail-btn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; color: var(--hint);
+    transition: color var(--slow) var(--ease); }
+  .rail-btn svg { width: 22px; height: 22px; transition: transform 500ms cubic-bezier(.34, 1.56, .64, 1); }
+  .rail-btn:hover { color: var(--soft); }
+  .rail-btn:hover svg { transform: scale(1.18); }
+  .rail-btn:active svg { transform: scale(.94); transition-duration: 150ms; }
+  .rail-btn.active { color: var(--ink); }
+  .rail-btn .dot { position: absolute; top: 9px; right: 9px; background: var(--alert); }
+  /* page options: a ⋯ that appears on a card when you hover it */
+  .card-wrap { position: relative; margin: 0 0 18px; }
+  .card-wrap .card { margin: 0; }
+  .more { position: absolute; right: 42px; top: 12px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px;
+    color: var(--quiet); opacity: 0; pointer-events: none; transition: opacity var(--slow) var(--ease), color var(--slow) var(--ease), background var(--slow) var(--ease); }
+  .more svg { width: 16px; height: 16px; }
+  .card-wrap:hover .more, .more:focus-visible, .more[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
+  .more:hover, .more[aria-expanded="true"] { color: var(--ink); background: rgba(var(--fg), .08); }
+  @media (hover: none) { .more { opacity: 1; pointer-events: auto; } }
+  #menu { position: fixed; z-index: 50; min-width: 156px; padding: 4px; border-radius: 14px; background: var(--grain), var(--raised-2);
+    box-shadow: 0 18px 50px var(--shade); opacity: 0; transform: translateY(-4px) scale(.98); transform-origin: top right; pointer-events: none;
+    transition: opacity .25s var(--ease), transform .35s var(--ease); }
+  #menu.show { opacity: 1; transform: none; pointer-events: auto; }
+  #menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 10px; text-align: left; font: 13px var(--sans); color: var(--soft);
+    transition: background .3s var(--ease), color .3s var(--ease); }
+  #menu button svg { width: 16px; height: 16px; flex: none; color: var(--quiet); }
+  #menu button:hover, #menu button:focus-visible { background: rgba(var(--fg), .06); color: var(--ink); }
+  #menu small { margin-left: auto; padding-left: 14px; max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px var(--sans); color: var(--hint); }
+  #menu .on { color: var(--ink); } #menu .on::after { content: '✓'; margin-left: auto; padding-left: 14px; font-size: 12px; }
+  #menuSub { width: 208px; max-height: min(340px, 100vh - 24px); overflow-y: auto; }
+  #menuSub .mark { margin: 0 5px; }
+  #menuSub .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #menuSub hr { height: 1px; margin: 4px 10px; border: 0; background: var(--line); }
+  #menuSub input { width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; outline: none; background: rgba(var(--fg), .06); font: 13px var(--sans); color: var(--ink); }
+  /* new category: a name and a ribbon colour */
+  #catBox { width: min(380px, 100% - 32px); }
+  #catForm { padding: 28px; }
+  #catForm h2 { margin: 0 0 20px; font: 32px/1.1 var(--serif); font-weight: 400; color: var(--ink); }
+  #catName { width: 100%; height: 44px; padding: 0 16px; border: 0; border-radius: 14px; outline: none; background: rgba(var(--fg), .06); font: 15px var(--sans); color: var(--ink); }
+  #catName::placeholder { color: var(--hint); }
+  #catName:focus { background: rgba(var(--fg), .1); }
+  .tints { display: flex; justify-content: space-between; margin: 18px 0 24px; padding: 0; border: 0; }
+  .tints label { position: relative; display: grid; place-items: center; width: 36px; height: 44px; border-radius: 12px; cursor: pointer; transition: background var(--slow) var(--ease); }
+  .tints label:hover { background: rgba(var(--fg), .05); }
+  .tints label:has(:checked) { background: rgba(var(--fg), .13); }
+  .keys .tints label:has(:focus-visible) { outline: 2px solid var(--soft); outline-offset: 2px; }
+  .tints input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .tints .mark { width: 11px; height: 26px; }
+  #catForm .err { margin: -8px 0 16px; font: 13px var(--sans); color: var(--alert); }
+  #catForm footer { display: flex; justify-content: flex-end; gap: 8px; }
+  /* looking back: a month of ribbons, and one page to reread */
+  #look .wrap { max-width: 1180px; }
+  .dash { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px; }
+  .tile { min-width: 0; padding: 14px 22px 22px; border-radius: 6px; background: rgba(var(--fg), .035); }
+  .dash h2 { display: flex; align-items: center; min-height: 36px; margin: 0 0 10px; font: 500 15px var(--sans); color: var(--ink); }
+  #lookCal { grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; }
+  #lookSage { display: contents; }
+  #lookFeel { grid-area: 1 / 2; }
+  .forgot, #lookAgain { grid-area: 2 / 2; display: flex; flex-direction: column; }
+  .pats { grid-area: 3 / 1 / 4 / -1; }
+  .dash:has(.forgot) #lookAgain { grid-area: 4 / 1 / 5 / -1; }
+  #lookAgain:empty { display: none; }
+  .dash:not(:has(.forgot, #lookAgain:not(:empty))) #lookFeel { grid-row: 1 / 3; }
+  .pats { margin-top: 18px; }
+  .look-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 10px; }
+  .look-nav h2 { margin: 0 auto 0 0; }
+  .look-nav h2 span { margin-left: 10px; font-weight: 400; font-size: 13px; color: var(--quiet); }
+  .look-nav svg { width: 14px; height: 14px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); /* 0: a day full of ribbons mustn't widen its column */ grid-template-rows: auto; grid-auto-rows: minmax(76px, 1fr); flex: 1; gap: 6px; }
+  .cal .dow { padding: 0 0 4px 10px; font: 12px var(--sans); color: var(--hint); }
+  .day { position: relative; display: flex; padding: 0 8px; border-radius: 4px; background: rgba(var(--fg), .035); }
+  .day > span { position: absolute; left: 10px; bottom: 8px; font: 12px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--quiet); pointer-events: none; }
+  .day.now > span { font-weight: 500; color: var(--ink); }
+  .day.now { box-shadow: inset 0 0 0 1px rgba(var(--fg), .2); }
+  .day.later > span { color: var(--hint); }
+  .day button { flex: 1; min-width: 0; display: flex; justify-content: center; border-radius: 4px; }
+  .day .mark { width: min(12px, 100% - 2px); /* slimmer when a day is full */ height: 36px; transition: height var(--slow) var(--ease); }
+  .day button:hover .mark { height: 44px; }
+  /* the legend: a ribbon for each feeling, as long as its share of the month; pick one to find its days */
+  .key button { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 12px; width: 100%; padding: 8px 0; text-align: left; font: 13px/1.2 var(--sans); color: var(--quiet); transition: color var(--slow) var(--ease), opacity var(--slow) var(--ease); }
+  .key span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .key i { height: 14px; width: calc(var(--n) * 100%); min-width: 16px; background: linear-gradient(to right, var(--a), var(--b)); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%); }
+  .key small { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--hint); }
+  .key button:hover, .key [aria-pressed="true"] { color: var(--ink); }
+  #look .dim { opacity: .16; }
+  .day button { transition: opacity var(--slow) var(--ease); }
+  /* the memory tree opens Looking back; its words float over it, and the next section shows below */
+  #tree { position: relative; height: max(480px, 100vh - 64px); overflow: hidden; background: radial-gradient(60% 55% at 50% 52%, rgba(150, 128, 106, .09), transparent 70%); }
+  :root[data-theme="light"] #months button { text-shadow: 0 0 3px #F6EFE4, 0 0 7px #F6EFE4, 0 0 14px #F6EFE4; } /* readable over the brown branches */
+  :root[data-theme="light"] #tree { background: radial-gradient(60% 55% at 50% 52%, rgba(176, 140, 100, .14), transparent 70%), radial-gradient(70% 20% at 50% 82%, rgba(160, 156, 110, .13), transparent 75%); }
+  #tree:not(.grown) #grove { opacity: 0; }
+  #grove { transition: opacity 1600ms var(--ease); position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; outline: none; }
+  #grove:active { cursor: grabbing; }
+  #tree header { position: absolute; top: 56px; left: max(var(--gutter), 50% - 590px + var(--gutter)); pointer-events: none; }
+  #tree h1 { margin: 0; font: 64px/1 var(--serif); font-weight: 400; letter-spacing: -.01em; color: var(--ink); }
+  #tree footer { position: absolute; left: 0; right: 0; bottom: 26px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter); text-align: center; pointer-events: none; }
+  #tree footer p { margin: 0; font: 13px/1.4 var(--sans); color: var(--quiet); }
+  #treeSays { font-size: 15px !important; color: var(--soft) !important; }
+  #tree footer p, #tree header { transition: opacity var(--slow) var(--ease); }
+  #tree.close footer p { opacity: 0; }
+  #treeWhole { position: absolute; bottom: 0; pointer-events: auto; background: var(--grain), var(--raised-2); box-shadow: 0 14px 34px -14px var(--shade); }
+  #months button { position: absolute; top: 0; left: 0; padding: 6px 10px; font: 18px/1 var(--serif); color: var(--ink); white-space: nowrap; }
+  #leafTag { position: absolute; top: 0; left: 0; max-width: 280px; padding: 11px 15px 12px; border-radius: 6px; background: var(--grain), var(--pop); box-shadow: 0 0 0 1px rgba(var(--fg), .07), 0 14px 34px -14px var(--shade); opacity: 0; pointer-events: none; transition: opacity var(--fast) var(--ease); }
+  #leafTag.on { opacity: 1; }
+  :root { --pop: #15100C; } :root[data-theme="light"] { --pop: #E3D5C1; } /* a shade below the page */
+  /* a slip torn from the page, like the ones in Things you've forgotten */
+  #leafBox { width: min(460px, 100% - 32px); border-radius: 6px; background: var(--grain), var(--pop); transform: translateY(26px); filter: blur(12px); transition-duration: 1100ms;
+    clip-path: polygon(0 7px, 4% 3px, 9% 8px, 15% 4px, 22% 7px, 30% 2px, 37% 6px, 45% 3px, 52% 8px, 60% 4px, 68% 7px, 75% 2px, 83% 6px, 90% 3px, 96% 7px, 100% 4px, 100% 100%, 0 100%); rotate: -.6deg; }
+  #leafBox[open] { transform: none; filter: none; }
+  @starting-style { #leafBox[open] { opacity: 0; transform: translateY(26px); filter: blur(12px); } }
+  @media (min-width: 940px) { #leafBox { margin-right: 7vw; } }
+  #leafBox::backdrop { background: rgba(0, 0, 0, .22); backdrop-filter: none; } /* the tree stays in sight */
+  #leafBox article { overflow-y: auto; padding: 46px 44px 6px; }
+  #leafGist { margin: 0; min-height: 2.3em; font: 34px/1.14 var(--serif); font-weight: 400; color: var(--ink); text-wrap: pretty; white-space: pre-line; overflow-wrap: anywhere; }
+  #leafGist span { display: inline-block; animation: surface 1500ms var(--ease) both; }
+  #leafGist.sage-wait { color: var(--quiet); }
+  @keyframes surface { from { opacity: 0; transform: translateY(12px); filter: blur(9px); } }
+  #leafWhen { display: flex; align-items: center; gap: 9px; margin: 0 0 18px; font: 13px/1.4 var(--sans); color: var(--quiet); overflow-wrap: anywhere; }
+  #leafWhen .mark { flex: none; }
+  #leafFrom { margin: 18px 0 0; font: 12px/1.5 var(--sans); color: var(--quiet); }
+  #leafBox footer { display: flex; justify-content: flex-end; gap: 8px; padding: 22px 28px 28px; }
+  #leafTag time { display: block; font: 12px var(--sans); color: var(--quiet); white-space: nowrap; }
+  #leafTag strong { display: flex; align-items: center; gap: 8px; margin-top: 6px; font: 20px/1.15 var(--serif); font-weight: 400; color: var(--ink); }
+  /* patterns lately: what Sage noticed, washed in the colours of the pages it came from, with those pages beside it */
+  #lookSage h2 .btn.how { width: 28px; height: 28px; margin: 0 auto 0 4px; }
+  #lookSage .how svg { width: 16px; height: 16px; }
+  .how-box { position: relative; z-index: 5; }
+  #howNote { position: absolute; top: -8px; left: 0; width: min(400px, 100%); padding: 20px 22px; border-radius: 6px; background: var(--grain), var(--raised-2); box-shadow: 0 0 0 1px rgba(var(--fg), .07), 0 18px 40px -16px var(--shade); font: 13px/1.55 var(--sans); color: var(--soft); }
+  #howNote p { margin: 0; } #howNote p + p { margin-top: 10px; }
+  #lookSage h2 .btn { margin: 0 -10px 0 auto; } /* its words line up with the column edge */
+  .pattern { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 28px 16px 16px 28px; border-radius: 6px; background: rgba(var(--fg), .04); }
+  .pat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } /* three across or one, never two and a leftover */
+  .pattern::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .2; background: radial-gradient(70% 130% at 0% 0%, var(--from), transparent 75%), radial-gradient(70% 130% at 100% 100%, var(--to), transparent 75%); }
+  .pattern p { margin: 0 12px 0 0; font: clamp(20px, 2.4cqi, 26px)/1.2 var(--serif); color: var(--ink); text-wrap: pretty; }
+  .pattern ul { margin: 0 0 0 -12px; padding: 0; list-style: none; }
+  .pattern li button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 4px; text-align: left; font: 13px/1.3 var(--sans); color: var(--soft); transition: background var(--slow) var(--ease), color var(--slow) var(--ease); }
+  .pattern li button:hover { background: rgba(var(--fg), .07); color: var(--ink); }
+  .pattern li b { font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pattern li time, .pattern li.rest { font: 12px var(--sans); color: var(--quiet); }
+  .pattern li.rest { padding: 6px 12px 0 28px; }
+  @container (max-width: 720px) { .dash { display: flex; flex-direction: column; } .cal { flex: none; } .pat-row { grid-template-columns: 1fr; } .pattern p { font-size: 26px; } }
+  /* things you've forgotten: a slip of paper that fell out of the journal */
+  .slip { position: relative; display: flex; flex-direction: column; justify-content: space-between; flex: 1; width: 100%; padding: 28px 22px 20px; text-align: left; background: var(--grain), var(--card, #241C15); border-radius: 6px;
+    transform: rotate(-.6deg); transition: transform var(--slow) var(--ease), background-color var(--slow) var(--ease); }
+  .slip:hover { transform: rotate(0) translateY(-2px); }
+  /* its torn top edge */
+  .slip { clip-path: polygon(0 7px, 4% 3px, 9% 8px, 15% 4px, 22% 7px, 30% 2px, 37% 6px, 45% 3px, 52% 8px, 60% 4px, 68% 7px, 75% 2px, 83% 6px, 90% 3px, 96% 7px, 100% 4px, 100% 100%, 0 100%); }
+  .slip strong { display: block; font: 24px/1.18 var(--serif); font-weight: 400; color: var(--ink); text-wrap: pretty; }
+  .slip span { display: flex; align-items: center; gap: 8px; margin-top: 20px; font: 13px var(--sans); color: var(--quiet); }
+  .sage-ask { padding: 30px 32px; border-radius: 6px; background: rgba(var(--fg), .04); }
+  .sage-ask strong { display: block; font: 28px/1.15 var(--serif); font-weight: 400; color: var(--ink); }
+  .sage-ask p, .sage-none { margin: 10px 0 20px; max-width: 56ch; font: 14px/1.6 var(--sans); color: var(--quiet); }
+  .sage-none { margin: 0; }
+  .sage-wait { animation: breathe 2.4s ease-in-out infinite; }
+  #lookAgain .card { width: 100%; max-width: 480px; }
+  #menu .danger, #menu .danger svg { color: var(--alert); }
+  #menu .danger:hover { background: rgba(255, 138, 122, .1); color: var(--alert); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hint); flex: none; transition: background var(--slow) var(--ease); }
+  .dot.on { background: var(--ok); }
+
+  /* ---------- the page ---------- */
+  main { position: relative; isolation: isolate; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+    margin: 12px 12px 12px 0; background: var(--page); border-radius: 22px; overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(var(--fg), .05), 0 0 0 1px rgba(var(--fg), .05), 0 20px 50px -30px var(--shade); }
+  /* soft lights along the top edge, with every feeling's colour in them, drifting slowly; an open page turns them all to its own */
+  @property --g1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --g2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --g3 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --g4 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --g5 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --g6 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --g7 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --g8 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  main { --g1: #4F7BFF; --g2: #3DDC97; --g3: #FFC53D; --g4: #FF8A3D; --g5: #E2472F; --g6: #A86A90; --g7: #B08BE0; --g8: #9C8A78;
+    transition: --g1 1.8s var(--ease), --g2 1.8s var(--ease), --g3 1.8s var(--ease), --g4 1.8s var(--ease), --g5 1.8s var(--ease), --g6 1.8s var(--ease), --g7 1.8s var(--ease), --g8 1.8s var(--ease); }
+  .glow { position: absolute; z-index: -1; pointer-events: none; top: -70px; left: -8%; right: -8%; height: 380px; filter: blur(44px) saturate(.85); opacity: var(--glow); transform-origin: top;
+    /* three pools, plum, amber and blue, with the other colours tucked inside them: out of rainbow order on purpose */
+    background: radial-gradient(24% 50% at 43% 0%, var(--g4), transparent), radial-gradient(32% 88% at 80% 0%, var(--g1), transparent), radial-gradient(34% 92% at 12% 0%, var(--g6), transparent), radial-gradient(20% 44% at 49% 0%, var(--g3), transparent), radial-gradient(24% 64% at 34% 0%, var(--g5), transparent), radial-gradient(30% 96% at 85% 6%, var(--g2), transparent), radial-gradient(24% 70% at 60% 0%, var(--g7), transparent), radial-gradient(30% 60% at 0% 0%, var(--g8), transparent);
+    animation: drift 26s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-3%); } to { transform: translateX(3%) scaleY(1.16); } }
+  main::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--grain); }
+
+  /* one centred column; the bar, page, footer and reply box all share its edges */
+  .wrap { width: 100%; max-width: calc(var(--col) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
+  .bar .wrap, .foot .wrap { display: flex; align-items: center; gap: 10px; }
+  .bar { padding-top: 12px; }
+  .bar .wrap { height: var(--bar); }
+  main { container-type: inline-size; }
+  @container (max-width: 804px) { .bar .wrap { padding-left: 62px; } } /* leave room for the back chevron when the page is narrow */
+  .spacer { flex: 1; }
+  .seg { position: relative; display: inline-flex; background: rgba(var(--fg), .06); border-radius: 999px; padding: 4px; }
+  .seg button { position: relative; z-index: 1; height: 32px; padding: 0 16px; border-radius: 999px; font: 500 14px/1 var(--sans); color: var(--soft);
+    transition: color var(--slow) var(--ease), opacity var(--slow) var(--ease); }
+  .seg button:hover:not(:disabled) { color: var(--ink); }
+  .seg button[aria-selected="true"] { color: var(--ink); }
+  .seg button:disabled { opacity: .35; }
+  .seg button.ico { width: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .seg button.ico svg { width: 17px; height: 17px; }
+  .seg .pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--pill, rgba(var(--fg), .09));
+    transition: transform var(--slow) var(--ease), width var(--slow) var(--ease); }
+  #del:hover:not(:disabled) { color: var(--alert); }
+  .pages { display: none; }
+  .bar .wrap > .btn.ghost:last-child { margin-right: -14px; } /* ghost text lines up with the column edge */
+
+  .scroll { flex: 1; overflow-y: auto; }
+  .col { position: relative; padding-top: 44px; padding-bottom: 40px; }
+  .when { font: 13px var(--sans); color: var(--quiet); margin: 0; }
+  .date { font: 64px/1 var(--serif); font-weight: 400; color: var(--quiet); margin: 8px 0 32px; letter-spacing: -.01em; }
+  /* the page's name, like a mymind space: click and type to rename */
+  .title { display: block; width: 100%; margin: 10px 0 30px; padding: 0; border: 0; outline: none; background: none; font: 60px/1.1 var(--serif); font-weight: 400; color: var(--ink);
+    letter-spacing: -.01em; caret-color: var(--caret); text-overflow: ellipsis; }
+  .title::placeholder { color: var(--ink); opacity: .45; transition: opacity var(--slow) var(--ease); }
+  .title:focus::placeholder { opacity: .25; }
+  .keys .title:focus-visible { outline: none; } /* the caret is enough */
+
+  #body { display: block; width: 100%; resize: none; border: 0; border-radius: 0; outline: none; color: var(--ink); background: transparent; padding: 0;
+    font: var(--write)/var(--rule) var(--sans); min-height: calc(var(--rule) * 12); display: flow-root; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--caret); }
+  #body.empty::before { content: attr(data-ph); position: absolute; color: var(--hint); pointer-events: none; }
+  /* pictures and videos are tucked into the writing like snapshots; the words flow around them */
+  .pic { position: relative; float: left; clear: none; width: var(--w, 40%); margin: 6px 24px 14px 0; border-radius: 10px; cursor: grab; outline: none;
+    -webkit-user-select: none; user-select: none; touch-action: none; transform: rotate(-.8deg); transition: transform var(--slow) var(--ease); }
+  .pic.right { float: right; margin: 6px 0 14px 24px; transform: rotate(.8deg); }
+  .pic.center { float: none; clear: both; margin: 10px auto 18px; transform: none; }
+  .pic:hover, .pic:focus-visible { transform: rotate(0) translateY(-2px); }
+  .pic img, .pic video, .pic canvas { display: block; background: var(--raised); width: 100%; height: auto; border-radius: 10px; pointer-events: none; box-shadow: 0 0 0 1px rgba(var(--fg), .06), 0 8px 18px -10px var(--shade); }
+  .keys .pic:focus-visible img, .keys .pic:focus-visible canvas { outline: 2px solid var(--soft); outline-offset: 3px; }
+  .pic .playmark { position: absolute; inset: 0; margin: auto; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; pointer-events: none; }
+  .pic .playmark svg { width: 20px; height: 20px; margin-left: 2px; }
+  .pic .grip { position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; cursor: nwse-resize; opacity: 0; transition: opacity var(--slow) var(--ease); }
+  .pic .grip::after { content: ""; position: absolute; right: 7px; bottom: 7px; width: 9px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; border-bottom-right-radius: 4px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .7)); }
+  .pic.right .grip { right: auto; left: 0; cursor: nesw-resize; transform: scaleX(-1); }
+  .pic:hover .grip, .pic:focus-visible .grip { opacity: 1; }
+  .pic.lift { z-index: 5; opacity: .75; cursor: grabbing; pointer-events: none; transition: none; }
+  #dropline { position: fixed; z-index: 6; height: 3px; border-radius: 3px; background: var(--caret); pointer-events: none; }
+  .pic button { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
+    background: rgba(0, 0, 0, .55); color: #fff; opacity: 0; transition: opacity var(--slow) var(--ease); }
+  .pic button svg { width: 12px; height: 12px; }
+  .pic:hover button, .pic button:focus-visible { opacity: 1; }
+  .col.dropping { outline: 1px dashed rgba(var(--fg), .25); outline-offset: 12px; border-radius: 12px; }
+  #viewer { background: none; box-shadow: none; width: auto; max-width: 92vw; max-height: 92vh; padding: 0; overflow: visible; }
+  #viewer img, #viewer video { display: block; max-width: 92vw; max-height: 88vh; border-radius: 12px; }
+  /* focus: everything but your words falls away. The page fills the window, the lines and
+     buttons fade, and the glow settles low. Move the mouse and the controls drift back. */
+  #exitFocus { display: none; }
+  body.focus { grid-template-columns: 0 1fr; }
+  body.focus aside { opacity: 0; visibility: hidden; overflow: hidden; }
+  main { transition: background-color var(--slow) var(--ease); }
+  body.focus main { margin: 0; border-radius: 0; }
+  .in-app body.focus main { margin-top: 0; }
+  .btn.back { position: absolute; z-index: 4; top: 12px; left: 14px; width: 40px; height: 40px; margin-top: 2px; padding: 0; } /* .btn.ghost's padding would squash the chevron */
+  .back svg, #menu [data-back] svg { width: 14px; height: 14px; } /* one chevron everywhere: 14px, 1.8 line */
+  #menu [data-back] svg { margin: 0 1px; }
+  .back:hover:not(:disabled) { background: rgba(var(--fg), .06); }
+  body.all-mode .btn.back, body[data-leaf="look"] .btn.back { display: none; }
+  body.focus .btn.back, body.focus #focusBtn, body.focus #del, body.focus .seg, body.focus #when, body.focus #nudge { display: none; }
+  body.focus .foot .meta { visibility: hidden; }
+  body.focus #exitFocus { display: inline-flex; }
+  body.focus .bar, body.focus .foot { opacity: 0; transition: opacity 1.2s var(--ease); }
+  body.focus.stir .bar, body.focus.stir .foot { opacity: 1; transition-duration: 400ms; }
+  body.focus .col, body.focus .bar .wrap, body.focus .foot .wrap { max-width: calc(580px + 2 * var(--gutter)); }
+  body.focus .title { font-size: 44px; color: var(--soft); margin-bottom: 36px; transition: color 1.2s var(--ease); }
+  body.focus #body { font-size: calc(var(--write) + 2px); line-height: calc(var(--rule) + 4px); background-image: none; }
+  /* focus: the same top glow as always, just stronger, swelling in slowly */
+  .ring { width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(from 180deg, #FF5924, #FFC53D, #3DDC97, #4F7BFF, #A86A90, #E57A6B, #FF5924);
+    /* soft inner and outer edges, so the ring is never cut off by its box */
+    -webkit-mask: radial-gradient(circle closest-side, transparent 52%, #000 62%, #000 86%, transparent 100%); mask: radial-gradient(circle closest-side, transparent 52%, #000 62%, #000 86%, transparent 100%); opacity: .85;
+    transition: transform var(--slow) var(--ease), opacity var(--slow) var(--ease); }
+  #focusBtn:hover, body.focus .btn.ghost:hover:not(:disabled) { background: none; }
+  #focusBtn:hover .ring { transform: rotate(120deg) scale(1.08); opacity: 1; }
+  body.focus .glow { opacity: min(1, calc(var(--glow) * 1.5)); height: 480px; }
+  /* the words settle in a beat after the light */
+  /* like mymind: the page snaps to full screen a little too close (110%), holds a beat, then glides back to rest */
+  /* like mymind, falling into a hole: the focus view lies over the page with a round, feathered hole in it.
+     Going in, the hole closes to the centre while the words settle from 110%; coming out, it opens again
+     while the words swell back. Measured from mymind: 1.9s, easing in and out steeply. */
+  @property --hole { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+  @keyframes hole-close { from { --hole: 100%; } to { --hole: -50%; } }
+  @keyframes hole-open { from { --hole: -50%; } to { --hole: 100%; } }
+  @keyframes zoom-in { from { transform: scale(1.1); } }
+  @keyframes swell { to { transform: scale(1.1); } }
+  ::view-transition-group(root) { animation-duration: 1.9s; }
+  .focusing::view-transition-old(root), .unfocusing::view-transition-new(root) { animation: none; }
+  .focusing::view-transition-new(root), .unfocusing::view-transition-old(root) {
+    -webkit-mask-image: radial-gradient(circle, transparent var(--hole), #000 calc(var(--hole) + 25%), #000 calc(var(--hole) + 50%));
+    mask-image: radial-gradient(circle, transparent var(--hole), #000 calc(var(--hole) + 25%), #000 calc(var(--hole) + 50%)); }
+  .focusing::view-transition-new(root) { animation: hole-close 1.9s cubic-bezier(.76, 0, .24, 1) both; }
+  .unfocusing::view-transition-old(root) { z-index: 1; animation: hole-open 1.9s cubic-bezier(.76, 0, .24, 1) both, swell 1.9s cubic-bezier(.76, 0, .24, 1) both; }
+  .focusing body.focus #journal { animation: zoom-in 1.9s cubic-bezier(.76, 0, .24, 1) both; }
+  body.focus .col { padding-top: 24vh; }
+  /* a gentle prompt, only on an empty page */
+  .nudge { display: inline-flex; align-items: center; gap: 6px; margin-left: -10px; padding: 8px 14px 8px 10px; border-radius: 999px; font: 13px var(--sans); color: var(--quiet);
+    transition: background var(--slow) var(--ease), color var(--slow) var(--ease), opacity var(--slow) var(--ease); }
+  .nudge:hover { background: rgba(var(--fg), .07); color: var(--ink); }
+  .nudge svg { width: 14px; height: 14px; color: var(--caret); }
+  #body.prompted::before { color: var(--soft); font-style: italic; }
+
+  .foot, .reply { padding: 12px 0 20px; }
+  .foot .meta { flex: 1; font: 13px var(--sans); color: var(--hint); transition: color var(--slow) var(--ease); }
+  .foot .meta.just-saved { color: var(--ok); }
+
+  /* your entry, clipped in like an excerpt, marked with the page's ribbon colours */
+  .quote { display: block; width: 100%; text-align: left; padding: 2px 0 2px 18px; margin: 0 0 36px; position: relative;
+    font: 15px/1.7 var(--sans); color: var(--quiet); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    transition: color var(--slow) var(--ease); }
+  .quote::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 3px; background: linear-gradient(to bottom, var(--a), var(--b)); opacity: .8; }
+  .quote:hover { color: var(--soft); }
+  .msg { white-space: pre-wrap; }
+  /* The page runs underneath the top and bottom bars. The words themselves fade out on the way (a mask on the
+     scroller), softened by a light blur. Blur alone smears full lines of text into a solid slab behind the bar. */
+  .bar, .foot, .reply { position: relative; z-index: 3; }
+  #journal, #reflect { --under: 72px; margin: calc(-12px - var(--bar)) 0 calc(-1 * var(--under)); padding: calc(12px + var(--bar)) 0 var(--under);
+    --fade: linear-gradient(to bottom, transparent 52px, rgba(0,0,0,.18) 66px, rgba(0,0,0,.6) 82px, #000 99px,
+      #000 calc(100% - var(--under) - 36px), rgba(0,0,0,.5) calc(100% - var(--under) - 12px), transparent calc(100% - var(--under) + 12px));
+    -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  #reflect { --under: 80px; }
+  .bar::before, .foot::before, .reply::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; pointer-events: none;
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  .bar::before { top: 0; bottom: -30px; -webkit-mask: linear-gradient(to bottom, #000 50%, transparent); mask: linear-gradient(to bottom, #000 50%, transparent); }
+  .foot::before, .reply::before { bottom: 0; top: -24px; -webkit-mask: linear-gradient(to top, #000 60%, transparent); mask: linear-gradient(to top, #000 60%, transparent); }
+  /* a quiet conversation on the open page: the AI writes in the serif, you answer in your own hand, no boxes */
+  .msg.user { margin: 0 0 40px; padding-left: 18px; border-left: 2px solid rgba(var(--fg), .12); font: var(--write)/1.65 var(--sans); color: var(--quiet); }
+  .msg.ai { margin: 0 0 40px; font: 21px/1.55 var(--serif); color: var(--ink); max-width: 600px; }
+  .msg.ai .sig { display: flex; align-items: center; gap: 8px; margin-top: 14px; font: 13px var(--sans); color: var(--hint); }
+  .msg.ai .sig::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(from 180deg, #FF5924, #FFC53D, #3DDC97, #4F7BFF, #A86A90, #E57A6B, #FF5924);
+    -webkit-mask: radial-gradient(circle closest-side, transparent 50%, #000 62%, #000 86%, transparent 100%); mask: radial-gradient(circle closest-side, transparent 50%, #000 62%, #000 86%, transparent 100%); }
+  .msg.wait { margin: 0 0 30px; font: 15px var(--sans); color: var(--hint); animation: breathe 2.4s ease-in-out infinite; }
+  .msg.err { color: var(--alert); background: rgba(255, 138, 122, .08); border-radius: 16px; padding: 12px 16px; font-size: 13px; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .field { display: flex; align-items: flex-end; gap: 8px; background: var(--raised); border-radius: 24px; padding: 4px 4px 4px 18px;
+    transition: background var(--slow) var(--ease); }
+  .field:focus-within { background: var(--raised-2); }
+  .field textarea { flex: 1; min-width: 0; resize: none; border: 0; border-radius: 0; outline: none; background: none; color: var(--ink); caret-color: var(--caret);
+    font: 15px/24px var(--sans); padding: 6px 0; height: 36px; max-height: 168px; overflow-y: auto; }
+  .field textarea::placeholder { color: var(--hint); }
+
+  /* ---------- all entries ---------- */
+  #all { display: none; }
+  body.all-mode main > :not(#all, .glow) { display: none !important; }
+  body.all-mode #all { display: block; }
+  /* pages with no bar of their own slip away under the top edge the way an entry does under its bar */
+  #all, .leaf { --fade: linear-gradient(to bottom, transparent 6px, rgba(0,0,0,.18) 20px, rgba(0,0,0,.6) 38px, #000 60px); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  body.all-mode main::before, body[data-leaf] main::before { content: ""; position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: 66px; pointer-events: none;
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-mask: linear-gradient(to bottom, #000 50%, transparent); mask: linear-gradient(to bottom, #000 50%, transparent); }
+  /* Settings, and Releases under it: pages of their own, with the back chevron */
+  .leaf { display: none; }
+  body[data-leaf] main > :not(.back, .glow) { display: none !important; }
+  body[data-leaf="settings"] main > #settings, body[data-leaf="releases"] main > #releases, body[data-leaf="privacy"] main > #privacy, body[data-leaf="look"] main > #look { display: block !important; }
+  .leaf .all-head { padding-bottom: 20px; }
+  .leaf .wrap { padding-bottom: 64px; }
+  #releases .set-row { padding-bottom: 24px; }
+  @container (max-width: 804px) { .leaf:not(#look) .wrap { padding-left: 62px; } } /* room for the back chevron, as in the bar */
+  .wide { max-width: 1180px; margin: 0 auto; padding: 0 var(--gutter); }
+  .all-head { display: flex; align-items: flex-end; gap: 14px; padding: 56px 0 32px; }
+  .all-head h1 { font: 64px/1 var(--serif); font-weight: 400; color: var(--ink); margin: 0; letter-spacing: -.01em; }
+  .all-head .count { font: 13px var(--sans); color: var(--quiet); padding-bottom: 8px; }
+  .all-head .find { margin-left: auto; margin-bottom: 4px; }
+  .find input { width: 200px; height: 38px; background: rgba(var(--fg), .06); border: 0; border-radius: 999px; color: var(--soft); font: 14px var(--sans); padding: 0 16px;
+    outline: none; transition: background var(--slow) var(--ease), width var(--slow) var(--ease); }
+  .find input::placeholder { color: var(--hint); }
+  .find input:focus { background: rgba(var(--fg), .1); width: 260px; }
+  .all-head .seg { margin-bottom: 4px; }
+  /* filter the wall by feeling, in the ribbons' colours */
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -8px 0 28px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 999px; font: 500 13px/1 var(--sans); color: var(--quiet); background: rgba(var(--fg), .05);
+    transition: background var(--slow) var(--ease), color var(--slow) var(--ease); }
+  .chip:hover { color: var(--ink); background: rgba(var(--fg), .1); }
+  .chip[aria-pressed="true"] { color: var(--page); background: var(--cta); }
+  .mark { flex: none; width: 6px; height: 13px; background: linear-gradient(to bottom, var(--a), var(--b)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+  /* a menu with the same chevron as the group headings */
+  .picker { position: relative; display: inline-flex; align-items: center; flex: none; color: var(--quiet); }
+  .picker svg { position: absolute; right: 10px; width: 14px; height: 14px; pointer-events: none; }
+  .picker select { height: 32px; padding: 0 30px 0 13px; border: 0; border-radius: 999px; -webkit-appearance: none; appearance: none; font: 500 13px/1 var(--sans); color: inherit; background: none; cursor: pointer; }
+  .picker:hover { color: var(--ink); }
+  .sage-off #reflectBtn, .sage-off #sendBtn { display: none; }
+  .picker select option { color: #222; }
+  /* the first card on the wall: today's page, waiting */
+  .card.today { min-height: 150px; border-radius: 6px; display: flex; flex-direction: column; justify-content: flex-end; background: none; box-shadow: inset 0 0 0 1px rgba(var(--fg), .14); }
+  .card.today::after { display: none; }
+  .card.today { transition: background-color var(--slow) var(--ease), box-shadow var(--slow) var(--ease), transform var(--slow) var(--ease); }
+  .card.today:hover { background: rgba(var(--fg), .05); box-shadow: inset 0 0 0 1px rgba(var(--fg), .4); }
+  .card.today .plus svg { width: 14px; height: 14px; }
+  .card.today .plus { transition: transform var(--slow) var(--ease), background-color var(--slow) var(--ease); }
+  .card.today:hover .plus { transform: rotate(90deg); background: rgba(var(--fg), .16); }
+  .card.today .plus { position: absolute; top: 18px; left: 22px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: rgba(var(--fg), .08); color: var(--ink); font: 300 20px/1 var(--sans); }
+  .card.today strong { color: var(--soft); transition: color var(--slow) var(--ease); }
+  .card.today:hover strong { color: var(--ink); }
+  .item.new .plus { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(var(--fg), .08); color: var(--ink); font: 300 16px/1 var(--sans); }
+  .item.new strong { font-style: italic; }
+  .item.new { grid-template-columns: 22px minmax(0, 1fr); align-items: center; }
+  #allBody > .list:first-child { padding-bottom: 12px; }
+  .empty-all { font: 15px var(--sans); color: var(--hint); }
+  /* month groups: a quiet label you can fold, the pages slide shut beneath it */
+  .group { margin-top: 8px; }
+  .month { display: flex; align-items: center; gap: 8px; margin: 0 0 14px -8px; padding: 6px 10px 6px 8px; border-radius: 999px; font: 500 13px var(--sans); color: var(--quiet);
+    transition: color var(--slow) var(--ease), background var(--slow) var(--ease); }
+  .month:hover { color: var(--ink); background: rgba(var(--fg), .05); }
+  .month svg { width: 14px; height: 14px; transition: transform var(--slow) var(--ease); }
+  .month span { color: var(--hint); font-variant-numeric: tabular-nums; }
+  .shut .month svg { transform: rotate(-90deg); }
+  .rows { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--slow) var(--ease), opacity var(--slow) var(--ease); }
+  .rows > div { min-height: 0; overflow: hidden; padding: 6px 8px 0; margin: -6px -8px 0; } /* room for a card's lift and shadow */
+  .shut .rows { grid-template-rows: 0fr; opacity: 0; }
+  .group .cards { padding-bottom: 20px; }
+  .bin-note { margin: -16px 0 24px; font: 14px var(--sans); color: var(--hint); }
+  .item.binned { cursor: default; align-items: center; }
+  .item .acts { display: flex; gap: 4px; }
+  .item .acts .btn { height: 34px; font-size: 13px; }
+
+  /* cards: each one glows with the light of the hour it was written */
+  /* masonry as real flex columns: CSS multi-column mis-paints shadows and animated cards in Safari/WebKit (the Mac app) */
+  .cards { display: flex; align-items: flex-start; gap: 16px; padding-bottom: 12px; }
+  .cards > div { flex: 1; min-width: 0; }
+  .card { --fold: 18px; --paper: var(--card, color-mix(in srgb, var(--raised) 70%, var(--raised-2)));
+    position: relative; display: block; width: 100%; margin: 0 0 18px; padding: 20px 48px 26px 22px; text-align: left;
+    border-radius: 6px 6px 0 6px; background: var(--grain), var(--paper);
+    box-shadow: inset 0 1px 0 rgba(var(--fg), .06), 0 0 0 1px rgba(var(--fg), .05), 0 1px 1px rgba(0, 0, 0, .14), 0 8px 18px -14px var(--shade); /* paper on the desk, its edge catching the light */
+    transition: transform var(--slow) var(--ease); }
+  .card:hover { transform: translateY(-2px); }
+  /* a ribbon bookmark in the colours of the hour it was written */
+  .card .ribbon { position: absolute; top: 0; right: 22px; width: 12px; height: 34px; opacity: .9;
+    background: linear-gradient(to bottom, var(--a), var(--b)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+    transition: height var(--slow) var(--ease); }
+  .card:hover .ribbon { height: 42px; }
+  /* dog-eared corner: the flap (back of the paper, lighter) folds over onto the card, which stays whole underneath in its shadow */
+  .card::after { content: ""; position: absolute; right: 0; bottom: 0; width: var(--fold); height: var(--fold); border-top-left-radius: 4px;
+    background: linear-gradient(315deg, color-mix(in srgb, var(--paper) 75%, #000) 50%, color-mix(in srgb, var(--paper) 88%, var(--ink)) 50%);
+    box-shadow: -1px -1px 3px rgba(0, 0, 0, .22);
+    transition: width var(--slow) var(--ease), height var(--slow) var(--ease); }
+  /* hover: the corner curls further, as if your thumb is about to turn the page */
+  .card:hover::after { width: 30px; height: 30px; border-top-left-radius: 6px; }
+  /* by daylight the fold is the paper's pale underside with a warm shadow, not grey */
+  :root[data-theme="light"] .card::after { background: linear-gradient(315deg, #E9DAC5 50%, #F6EBDB 50%); box-shadow: -1px -1px 3px rgba(96, 62, 34, .14); }
+  :root[data-theme="light"] .card:not(.today) { box-shadow: 0 0 0 1px rgba(96, 62, 34, .07), 0 1px 2px rgba(96, 62, 34, .06), 0 10px 22px -14px var(--shade); }
+  .card .when { display: flex; align-items: center; gap: 8px; font: 12px var(--sans); color: var(--quiet); }
+  .card strong { display: block; margin: 14px 0 0; font: 28px/1.12 var(--serif); font-weight: 400; color: var(--ink); overflow-wrap: anywhere; }
+  .card p { margin: 8px 0 0; font: 14px/1.6 var(--sans); color: var(--quiet); white-space: pre-wrap;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+
+  /* list */
+  .list { padding-bottom: 48px; }
+  .item { display: grid; grid-template-columns: 8px 56px minmax(0, 1fr) auto; align-items: baseline; gap: 16px; width: 100%; text-align: left;
+    padding: 14px 16px; border-radius: 14px; transition: background var(--slow) var(--ease); }
+  .item:hover { background: rgba(var(--fg), .06); }
+  .item .txt strong, .item time { transition: color var(--slow) var(--ease); }
+  .item:hover .txt strong { color: var(--ink-hi); } .item:hover time { color: var(--soft); }
+  .item .orb { transition: transform var(--slow) var(--ease); } .item:hover .orb { transform: scaleY(1.25); }
+  .item .orb { width: 6px; height: 16px; align-self: center; opacity: .85; background: linear-gradient(to bottom, var(--a), var(--b)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+  .item time { font: 13px var(--sans); color: var(--hint); font-variant-numeric: tabular-nums; }
+  .item .txt { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--quiet); font: 14px var(--sans); }
+  .item .txt strong { font: 500 15px var(--sans); color: var(--ink); margin-right: 10px; }
+  .item .meta { font: 13px var(--sans); color: var(--hint); }
+
+  /* slow, subtle entrances */
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(6px); } }
+  .slide { animation: slip-in 700ms var(--ease); }
+  @keyframes slip-in { from { opacity: 0; transform: rotate(1deg) translateY(-14px); } }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); filter: blur(4px); } }
+  .rise { animation: rise 1000ms var(--ease) both; }
+  .fade { animation: fade 800ms var(--ease) both; }
+
+  /* ---------- settings ---------- */
+  dialog { background: var(--grain), var(--page); color: var(--soft); border: 0; border-radius: 28px; padding: 0; width: min(520px, 100% - 32px); max-height: min(820px, 100% - 48px);
+    box-shadow: 0 30px 80px var(--shade); }
+  dialog { opacity: 0; transform: translateY(12px) scale(.97); filter: blur(6px);
+    transition: opacity 450ms var(--ease), transform 650ms var(--ease), filter 450ms var(--ease), overlay 650ms allow-discrete, display 650ms allow-discrete; }
+  dialog[open] { opacity: 1; transform: none; filter: none; }
+  @starting-style { dialog[open] { opacity: 0; transform: translateY(12px) scale(.97); filter: blur(6px); } }
+  dialog::backdrop { background: var(--veil); backdrop-filter: blur(6px); opacity: 0; transition: opacity 500ms var(--ease), overlay 650ms allow-discrete, display 650ms allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; }
+  @starting-style { dialog[open]::backdrop { opacity: 0; } }
+  dialog { flex-direction: column; } /* not only while open, or the contents jump into a row as it fades out */
+  dialog[open] { display: flex; }
+  .set-group { padding: 14px 0; }
+  .set-group + .set-group { border-top: 1px solid var(--line); }
+  .choices .dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; vertical-align: 1px; }
+  .leaf h1 { outline: none; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; }
+  .set-row strong, .provider strong { display: flex; align-items: center; gap: 8px; font: 500 15px/1.4 var(--sans); color: var(--ink); }
+  .set-row small, .provider small { display: block; font: 13px/1.5 var(--sans); color: var(--quiet); margin-top: 2px; }
+  /* pill choices, like the Journal / Reflection switch */
+  .choices { display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: var(--raised); }
+  .choices label { position: relative; }
+  .choices input { position: absolute; opacity: 0; pointer-events: none; }
+  .choices span { display: block; padding: 7px 14px; border-radius: 999px; font: 500 13px/1 var(--sans); color: var(--quiet); cursor: pointer;
+    transition: background var(--slow) var(--ease), color var(--slow) var(--ease); }
+  .choices label:hover span { color: var(--ink); }
+  .choices input:checked + span { background: var(--raised-2); color: var(--ink); box-shadow: 0 1px 2px var(--shade); }
+  .choices span.ic { display: grid; place-items: center; width: 40px; height: 30px; padding: 0; }
+  .choices span.ic svg { width: 16px; height: 16px; }
+  .choices span.ic b { font: 400 14px/1 var(--serif); }
+  .keys .choices input:focus-visible + span { outline: 2px solid var(--soft); outline-offset: 1px; }
+  .set-row .picker { color: var(--ink); }
+  .set-row .picker select { height: 36px; background: var(--raised); }
+  .set-row .btn { height: 36px; font-size: 13px; }
+  .go { width: 100%; text-align: left; }
+  .go > span { display: flex; align-items: center; gap: 8px; font: 13px var(--sans); color: var(--quiet); transition: color var(--slow) var(--ease); }
+  .go:hover > span { color: var(--ink); }
+  .go svg { width: 14px; height: 14px; }
+  .policy h2 { margin: 28px 0 8px; font: 28px/1.1 var(--serif); font-weight: 400; color: var(--ink); }
+  .policy p, .policy li { font: 15px/1.6 var(--sans); color: var(--soft); margin: 0 0 10px; }
+  .policy ul { margin: 0; padding: 0 0 0 18px; }
+  .policy b { font-weight: 500; color: var(--ink); }
+  .release { padding: 24px 0; border-top: 1px solid var(--line); }
+  .release h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 10px; font: 28px/1.1 var(--serif); font-weight: 400; color: var(--ink); }
+  .release h2 small { font: 13px var(--sans); color: var(--quiet); }
+  .release ul { margin: 0; padding: 0 0 0 18px; font: 15px/1.6 var(--sans); color: var(--soft); }
+  .release li + li { margin-top: 4px; }
+  .provider { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; margin-bottom: 8px; border-radius: 18px; background: var(--raised); cursor: pointer;
+    transition: background var(--slow) var(--ease); }
+  .provider:has(input:checked) { background: var(--raised-2); }
+  .provider input { accent-color: var(--ink); margin: 4px 0 0; }
+  .provider > span { flex: 1; min-width: 0; }
+  .connect { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 12px 14px; border-radius: 16px; background: var(--raised); flex-wrap: wrap; }
+  .connect small { flex: 1; min-width: 180px; font: 13px/1.5 var(--sans); color: var(--quiet); }
+  .connect .btn { height: 32px; padding: 0 14px; font-size: 13px; }
+  code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--base); padding: 6px 10px; border-radius: 10px; }
+  .note { font: 12px/1.6 var(--sans); color: var(--hint); margin: 8px 0 0; }
+
+  /* ---------- narrow screens ---------- */
+  @media (max-width: 800px) {
+    :root { --gutter: 20px; }
+    :root { --rail: 56px; }
+    main { margin: 0; border-radius: 0; }
+    .col { padding-top: 28px; }
+    .date { font-size: 48px; }
+    .all-head { flex-wrap: wrap; padding-top: 60px; } /* clear of the blur along the top */
+    .all-head h1, #tree h1 { font-size: 44px; }
+    .item { grid-template-columns: 8px 48px minmax(0, 1fr); }
+    .item .meta { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<aside class="rail" aria-label="afterthought">
+  <button class="logo" id="homeLogo" title="Your pages">afterthought</button>
+  <span class="spacer"></span>
+  <button class="rail-btn" id="new" aria-label="New page" title="New page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.7"/><path d="M12 8.3v7.4M8.3 12h7.4"/></svg></button>
+  <button class="rail-btn" id="allBtn" aria-label="Your pages" title="Your pages"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="9.5" rx="2.2"/><rect x="13" y="3.5" width="7.5" height="6.5" rx="2.2"/><rect x="3.5" y="15" width="7.5" height="5.5" rx="2.2"/><rect x="13" y="12" width="7.5" height="8.5" rx="2.2"/></svg></button>
+  <button class="rail-btn" id="lookBtn" aria-label="Looking back" title="Looking back"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="boughs"><path d="M0 0h24v24H0z" fill="#fff"/><path d="M12 19V8.4M12 14l3.4-3.1M12 12.2 9 9.6" stroke="#000" stroke-width="1.7" stroke-linecap="round" fill="none"/></mask><circle cx="12" cy="9.9" r="7.7" mask="url(#boughs)"/><path d="M11 17h2v4a1 1 0 0 1-2 0z"/></svg></button>
+  <button class="rail-btn" id="binBtn" aria-label="Torn out" title="Torn out" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 3.5h5a1 1 0 0 1 1 1V6H19a1 1 0 1 1 0 2h-.6l-.9 11a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8L5.6 8H5a1 1 0 1 1 0-2h3.5V4.5a1 1 0 0 1 1-1zM10.5 6h3v-.6h-3z"/></svg></button>
+  <button class="rail-btn" id="upBtn" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zm.9 4.6a.9.9 0 0 0-1.8 0v5.200l-1.7-1.7a.9.9 0 1 0-1.3 1.3l3.3 3.2a.9.9 0 0 0 1.2 0l3.3-3.2a.9.9 0 1 0-1.3-1.3l-1.7 1.7z"/></svg><span class="dot"></span></button>
+  <button class="rail-btn" id="who" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" fill-rule="evenodd"><path fill-rule="evenodd" d="M13.6 2.8a1 1 0 0 1 1 .8l.3 1.6a7.6 7.6 0 0 1 1.7 1l1.6-.5a1 1 0 0 1 1.2.4l1.6 2.8a1 1 0 0 1-.2 1.3l-1.2 1.1a7.7 7.7 0 0 1 0 1.9l1.2 1.1a1 1 0 0 1 .2 1.3l-1.6 2.8a1 1 0 0 1-1.2.4l-1.6-.5a7.6 7.6 0 0 1-1.7 1l-.3 1.6a1 1 0 0 1-1 .8h-3.2a1 1 0 0 1-1-.8l-.3-1.6a7.6 7.6 0 0 1-1.7-1l-1.6.5a1 1 0 0 1-1.2-.4L2.6 16.1a1 1 0 0 1 .2-1.3l1.2-1.1a7.7 7.7 0 0 1 0-1.9L2.8 10.7a1 1 0 0 1-.2-1.3l1.6-2.8a1 1 0 0 1 1.2-.4l1.6.5a7.6 7.6 0 0 1 1.7-1l.3-1.6a1 1 0 0 1 1-.8zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span class="dot" id="dot" title="Not connected"></span></button>
+</aside>
+
+<main>
+  <i class="glow" id="glow" aria-hidden="true"></i>
+  <button class="btn ghost back" id="backBtn" aria-label="Back to your pages" title="Back to your pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+  <div class="bar"><div class="wrap">
+    <div class="seg" role="tablist">
+      <span class="pill" id="pill"></span>
+      <button role="tab" id="tab-journal" aria-selected="true">Journal</button>
+      <button role="tab" id="tab-reflect" aria-selected="false">Reflection</button>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn ghost icon" id="focusBtn" aria-label="Focus" title="Focus (⌘⇧F)"><span class="ring"></span></button>
+    <button class="btn ghost icon" id="exitFocus" aria-label="Exit focus" title="Exit focus (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4M15 4v3.5A1.5 1.5 0 0 0 16.5 9H20M9 20v-3.5A1.5 1.5 0 0 0 7.5 15H4M15 20v-3.5a1.5 1.5 0 0 1 1.5-1.5H20"/></svg></button>
+    <button class="btn ghost" id="del">Tear out</button>
+  </div></div>
+
+  <section class="scroll" id="journal" role="tabpanel">
+    <div class="wrap col" id="journalCol">
+      <p class="when" id="when"></p>
+      <input class="title" id="title" placeholder="New entry" maxlength="80" autocomplete="off" aria-label="Page name" title="Name this page">
+      <div id="body" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Journal entry" spellcheck="true"></div>
+    </div>
+  </section>
+  <div class="foot" id="journalFoot"><div class="wrap">
+    <button class="nudge" id="nudge" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg><span>Give me a prompt</span></button>
+    <span class="meta" id="meta"></span>
+    <button class="btn ghost icon mic" data-for="body" aria-label="Speak" title="Speak" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+    <button class="btn ghost icon" id="picBtn" aria-label="Add a picture or video" title="Add a picture or video (or paste, or drop one in)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9.5" cy="10" r="1.5"/><path d="m5 17 4.5-4.5 3 3 2-2L19 17"/></svg></button>
+    <input type="file" id="picFile" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/quicktime,video/x-m4v,video/webm" multiple hidden>
+    <button class="btn secondary" id="saveBtn">Save</button>
+    <button class="btn primary" id="reflectBtn">Reflect</button>
+  </div></div>
+
+  <section class="scroll" id="reflect" role="tabpanel" hidden>
+    <div class="wrap col">
+      <p class="when">Reflecting on</p>
+      <h1 class="date" id="rDate"></h1>
+      <button class="quote" id="quote" title="Back to your page"></button>
+      <div id="thread"></div>
+    </div>
+  </section>
+  <form class="reply" id="reply" hidden><div class="wrap">
+    <div class="field">
+      <textarea id="replyText" rows="1" placeholder="Write back…" aria-label="Write back"></textarea>
+      <button class="btn ghost icon mic" data-for="replyText" aria-label="Speak" title="Speak" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+      <button class="btn primary" id="sendBtn">Reply</button>
+    </div>
+  </div></form>
+  <section class="scroll" id="all" aria-label="All pages">
+    <div class="wide">
+      <header class="all-head">
+        <h1 id="allTitle">Your pages</h1>
+        <span class="count" id="allMeta"></span>
+        <label class="find" id="find"><input id="q" type="search" placeholder="Search" autocomplete="off" aria-label="Search your pages"></label>
+        
+        <div class="seg" role="tablist" id="viewSeg">
+          <span class="pill" id="viewPill"></span>
+          <button role="tab" data-view="cards" id="view-cards" class="ico" aria-label="Cards" title="Cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="2"/><rect x="13" y="4" width="7" height="6" rx="2"/><rect x="4" y="15" width="7" height="5" rx="2"/><rect x="13" y="12" width="7" height="8" rx="2"/></svg></button>
+          <button role="tab" data-view="list" id="view-list" class="ico" aria-label="List" title="List"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+        </div>
+      </header>
+      <div class="filters" id="filters" role="group" aria-label="Filter by category" hidden></div>
+      <div id="allBody"></div>
+    </div>
+  </section>
+  <section class="scroll leaf" id="look" aria-labelledby="lookTitle">
+    <section id="tree" aria-label="Memory tree">
+      <canvas id="grove" tabindex="0" role="application" aria-label="Your pages as ribbons on a tree. Arrow keys go from ribbon to ribbon, Enter opens one, plus and minus zoom."></canvas>
+      <div id="months"></div>
+      <div id="leafTag" aria-live="polite"></div>
+      <header><h1 id="lookTitle" tabindex="-1">Looking back</h1></header>
+      <footer><p id="treeSays"></p><button class="btn" id="treeWhole" hidden>See the whole tree</button></footer>
+    </section>
+    <div class="wrap">
+      <div class="dash">
+      <section class="tile" id="lookCal"><div class="look-nav"><h2 id="lookMonth" aria-live="polite"></h2>
+        <button class="btn ghost icon" data-step="-1" aria-label="Earlier month" title="Earlier month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="btn ghost icon" data-step="1" aria-label="Later month" title="Later month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+      <div class="cal" id="cal"></div></section>
+      <section class="tile" id="lookFeel"><h2>The month in ribbons</h2><div class="key" id="lookKey" role="group" aria-label="Show one feeling"></div></section>
+      <div id="lookSage"></div>
+      <section class="tile" id="lookAgain"></section>
+      </div>
+    </div>
+  </section>
+  <section class="scroll leaf" id="settings" aria-labelledby="setTitle">
+    <form class="wrap" id="settingsForm">
+      <header class="all-head"><h1 id="setTitle" tabindex="-1">Settings</h1></header>
+      <div class="set-group">
+        <div class="set-row"><strong>Theme</strong><div class="choices" role="radiogroup"><label title="System"><input type="radio" name="theme" value="system" aria-label="System"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="11" rx="2"/><path d="M9 20h6M12 16v4"/></svg></span></label><label title="Light"><input type="radio" name="theme" value="light" aria-label="Light"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg></span></label><label title="Dark"><input type="radio" name="theme" value="dark" aria-label="Dark"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span></label></div></div>
+        <div class="set-row"><strong>Writing size</strong><div class="choices" role="radiogroup"><label title="Small"><input type="radio" name="size" value="s" aria-label="Small"><span class="ic"><b style="font-size:11px">A</b></span></label><label title="Medium"><input type="radio" name="size" value="m" aria-label="Medium"><span class="ic"><b style="font-size:14px">A</b></span></label><label title="Large"><input type="radio" name="size" value="l" aria-label="Large"><span class="ic"><b style="font-size:18px">A</b></span></label></div></div>
+      </div>
+      <div class="set-group">
+        <div class="set-row"><strong>Sage thinks with</strong><div class="choices" role="radiogroup"><label><input type="radio" name="provider" value="claude"><span>Claude <i class="dot" id="dot-claude"></i></span></label><label><input type="radio" name="provider" value="codex"><span>ChatGPT <i class="dot" id="dot-codex"></i></span></label><label><input type="radio" name="provider" value="off"><span>Off</span></label></div></div>
+        <div class="connect" id="connect" hidden><small id="checked">Sage can't reply yet. Run <code id="loginCmd"></code> in Terminal to connect.</small><button type="button" class="btn secondary" id="copyLogin" data-copy="">Copy</button><button type="button" class="btn secondary" id="recheck">Check again</button></div>
+        <div class="set-row"><strong>Tone</strong><div class="choices" role="radiogroup"><label><input type="radio" name="tone" value="gentle"><span>Gentle</span></label><label><input type="radio" name="tone" value="curious"><span>Curious</span></label><label><input type="radio" name="tone" value="direct"><span>Direct</span></label></div></div>
+        <div class="set-row"><strong>Length</strong><div class="choices" role="radiogroup"><label><input type="radio" name="length" value="brief"><span>Brief</span></label><label><input type="radio" name="length" value="fuller"><span>Fuller</span></label></div></div>
+        <div class="set-row"><strong>Remember past pages</strong><div class="choices" role="radiogroup"><label><input type="radio" name="memory" value="off"><span>Off</span></label><label><input type="radio" name="memory" value="on"><span>On</span></label></div></div>
+      </div>
+      <div class="set-group">
+        <div class="set-row"><strong>Dictation language</strong><span class="picker"><select name="lang" id="langSel" aria-label="Dictation language"></select><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+      </div>
+      <div class="set-group">
+        <button type="button" class="set-row go" id="toPrivacy"><strong>Privacy</strong><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+        <button type="button" class="set-row go" id="toReleases"><strong>Releases</strong><span><span id="relSay"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+      </div>
+    </form>
+  </section>
+  <section class="scroll leaf" id="releases" aria-labelledby="relTitle">
+    <div class="wrap">
+      <header class="all-head"><h1 id="relTitle" tabindex="-1">Releases</h1></header>
+      <div class="set-row"><small id="upSay" role="status"></small><span id="upAct"></span></div>
+      <div id="relList"></div>
+    </div>
+  </section>
+  <section class="scroll leaf" id="privacy" aria-labelledby="privTitle">
+    <div class="wrap policy">
+      <header class="all-head"><h1 id="privTitle" tabindex="-1">Privacy</h1></header>
+      <p>Your journal lives on this Mac. There is no account, no tracking, and no afterthought server for your pages to go to.</p>
+      <h2>What stays here</h2>
+      <p>Your pages, pictures, videos and chats with Sage are kept in one folder on this Mac: Library, Application Support, afterthought. The app never sends your pictures or videos anywhere.</p>
+      <h2>What leaves, and when</h2>
+      <ul>
+        <li><b>When Sage reads.</b> Sage is Claude or ChatGPT, through your own account. The words of a page go to the one you chose when you reflect on it, and quietly after you write, to file it under a feeling or a category of yours. Sage is told the names of your categories to do that. When you click a ribbon on the memory tree, its page is sent to be summed up in a sentence, once; that is kept on this Mac. If you let Sage look back, it also reads your recent pages and some older ones together, once a day at most, when you open Looking back; what it finds is kept on this Mac. What Anthropic or OpenAI may do with them, including training, depends on their policy and your account's settings there.</li>
+        <li><b>When you dictate.</b> Your voice may go to Apple to be turned into text.</li>
+        <li><b>When it looks for updates.</b> The app asks GitHub for the newest version. Nothing about you or your pages is sent, though GitHub sees your internet address, as any site does.</li>
+      </ul>
+      <h2>To keep everything on this Mac</h2>
+      <p>In Settings, set <b>Sage thinks with</b> to <b>Off</b>, and don't use the microphone. Then nothing you write or say leaves this Mac.</p>
+      <h2>Good to know</h2>
+      <p>The app doesn't lock or encrypt your pages. Anyone who can use your Mac account can read them, so keep a password on it and turn on FileVault. Backups of your Mac include your journal. Torn-out pages are deleted for good after 30 days.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="viewer" aria-label="Picture or video"></dialog>
+<dialog id="leafBox" aria-labelledby="leafWhen">
+  <article><p id="leafWhen"></p><p id="leafGist" aria-live="polite"></p><p id="leafFrom"></p></article>
+  <footer><button class="btn ghost" id="leafNo">Close</button><button class="btn primary" id="leafYes">Read the full entry</button></footer>
+</dialog>
+<dialog id="catBox" aria-labelledby="catTitle"><form id="catForm">
+  <h2 id="catTitle">New category</h2>
+  <input id="catName" maxlength="24" placeholder="Work, family, dreams…" autocomplete="off" aria-label="Category name">
+  <fieldset class="tints" id="tints" aria-label="Ribbon colour"></fieldset>
+  <p class="err" id="catErr" role="alert" hidden></p>
+  <footer><button type="button" class="btn ghost" id="catNo">Cancel</button><button class="btn primary" id="catYes" disabled>Create</button></footer>
+</form></dialog>
+<div id="menu" role="menu" aria-label="Page options">
+ <div id="menuMain">
+  <button role="menuitem" data-act="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/></svg><span>Pin to top</span></button>
+  <button role="menuitem" data-act="mood" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg><span>Category</span><small></small></button>
+  <button role="menuitem" data-act="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><span>Copy text</span></button>
+  <button role="menuitem" data-act="tear" class="danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4l.8-12.5"/></svg><span>Tear out</span></button>
+ </div>
+ <div id="menuSub" hidden></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LOGIN = { claude: 'To connect Sage to Claude, run this in Terminal:', codex: 'To connect Sage to ChatGPT, install the Codex app and run this in Terminal:' };
+const DEFAULTS = { theme: 'dark', size: 'm', tone: 'gentle', length: 'brief', memory: 'off', lang: '' };
+let settings = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('settings') || '{}') }; } catch { return { ...DEFAULTS }; } })();
+const TONE = { gentle: 'Warm, mostly listens, one soft question.', curious: 'Asks more, helps you dig into why.', direct: 'Honest and plain, gently names what it notices.' };
+const LANGS = [['', 'Same as browser'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-IN', 'English (India)'], ['hi-IN', 'Hindi'], ['ta-IN', 'Tamil'], ['mr-IN', 'Marathi'],
+  ['es-ES', 'Spanish'], ['fr-FR', 'French'], ['de-DE', 'German'], ['pt-BR', 'Portuguese'], ['ja-JP', 'Japanese'], ['zh-CN', 'Chinese']];
+const NAME = { claude: 'Claude', codex: 'ChatGPT' };
+let entries = [], current = null, tab = 'journal', status = {}, saveTimer = null, saving = Promise.resolve(), busy = false, seen = { e: null, n: 0 };
+const folds = new Map(); // months you opened or shut yourself, until the app is closed
+const monthName = (t) => new Date(t).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }), openFirst = (name) => name === 'Pinned' || name === monthName(Date.now()); // only this month starts open
+let mode = 'page', bin = []; // bin: pages torn out, kept 30 days
+let view = (() => { try { return localStorage.getItem('view') || 'cards'; } catch { return 'cards'; } })();
+let provider = (() => { try { return localStorage.getItem('provider') || 'claude'; } catch { return 'claude'; } })();
+$('langSel').innerHTML = LANGS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+const words = (s) => (s.trim().match(/\S+/g) || []).length;
+const wordsLabel = (s) => { const n = words(s); return `${n} word${n === 1 ? '' : 's'}`; };
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const partOfDay = (d) => { const h = d.getHours(); return h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night'; };
+const PROMPTS = ['What made you smile today, even a little?', 'What is taking up the most room in your head right now?', 'What did you need today that you did or didn’t get?',
+  'Describe where you are sitting, as if to a friend far away.', 'What are you looking forward to this week?', 'Who did you think about today, and why?',
+  'What felt heavy today? What felt light?', 'What would you like to let go of before tomorrow?', 'A small thing you’re grateful for right now.',
+  'What surprised you today?', 'How does your body feel at this moment?', 'If today had a title, what would it be?'];
+let promptAt = Math.floor(Math.random() * PROMPTS.length);
+const NEW_TITLE = 'New entry';
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'How are you this morning?' : h < 18 ? "How's the day going?" : "What's on your mind tonight?"; };
+const play = (el, cls = 'rise') => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }; // restart an entrance animation
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api' + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await r.json();
+  if (!r.ok) throw Object.assign(new Error(data.error), { data });
+  return data;
+}
+
+/* ---------- sidebar ---------- */
+function renderIndex() { renderNav(); } // the rail is the only always-visible list now
+
+function renderNav() {
+  $('allBtn').classList.toggle('active', mode === 'all');
+  $('who').classList.toggle('active', !!document.body.dataset.leaf && mode !== 'look');
+  $('lookBtn').classList.toggle('active', mode === 'look');
+  $('binBtn').classList.toggle('active', mode === 'bin');
+  $('binBtn').hidden = !bin.length && mode !== 'bin';
+}
+
+
+/* ---------- the writing area: plain words, with pictures placed among them ----------
+   An entry keeps its words in `body` and, apart from them, `places`: [{name, at, side, w}] in page order,
+   where `at` counts characters into the body. So search, word counts and Sage only ever see the words. */
+const SPOT = '\u200b'; // invisible, never saved
+const VIDEO = /\.(mp4|mov|webm)$/;
+let lastCaret = null; // where you were writing, kept while you're in the file picker
+const placesOf = (e) => { // every picture has a place; ones without (older pages) go at the end
+  const known = (e.places || []).filter((p) => (e.images || []).includes(p.name));
+  return [...known, ...(e.images || []).filter((n) => !known.some((p) => p.name === n)).map((name) => ({ name, at: e.body.length, side: 'center', w: 60 }))];
+};
+function figure({ name, side, w }) {
+  const f = document.querySelector(`.pic[data-name="${name}"]`) || Object.assign(document.createElement('figure'), { tabIndex: 0, contentEditable: 'false',
+    title: 'Drag to move, pull the corner to resize', innerHTML: (VIDEO.test(name)
+      ? `<video src="/img/${name}" preload="metadata" muted playsinline></video><span class="playmark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></span>`
+      : `<img src="/img/${name}" alt="" draggable="false">`) + `<button type="button" data-drop aria-label="Remove" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="grip"></span>` });
+  const v = f.querySelector('video');
+  if (v && !v.onseeked) { // on the page a video is just a still, drawn once: Safari doesn't reliably paint a paused one
+    v.onloadedmetadata = () => { v.currentTime = 0.1; };
+    v.onseeked = () => { const c = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight }); c.getContext('2d').drawImage(v, 0, 0); v.replaceWith(c); };
+  }
+  f.dataset.name = name; f.className = `pic ${side}`; f.style.cssText = `--w:${w}%`;
+  f.setAttribute('aria-label', `${VIDEO.test(name) ? 'Video' : 'Picture'}. Arrow keys move it, plus and minus resize it, Delete removes it, Enter opens it.`);
+  return f;
+}
+function renderBody(e = current) {
+  const out = []; let i = 0;
+  for (const p of placesOf(e)) { const at = Math.max(i, Math.min(p.at, e.body.length)); out.push(e.body.slice(i, at), figure(p)); i = at; }
+  // a last line break only shows once something follows it, so a page ending in one gets a second (readBody takes it off)
+  out.push(e.body.slice(i) + (e.body.endsWith('\n') ? '\n' : ''));
+  // a picture first or last on the page still needs a spot to write above or below it
+  if (out.length > 1) { out[0] ||= SPOT; out[out.length - 1] ||= SPOT; }
+  $('body').replaceChildren(...out.filter((x) => x !== ''));
+  $('body').classList.toggle('empty', !e.body);
+  lastCaret = null;
+}
+function readBody(root = $('body')) {
+  let body = ''; const places = [];
+  (function walk(n) {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) body += c.data.replaceAll(SPOT, '');
+      else if (c.nodeName === 'BR') body += '\n';
+      else if (c.classList?.contains('pic')) places.push({ name: c.dataset.name, at: body.length, side: ['left', 'right'].find((x) => c.classList.contains(x)) || 'center', w: parseFloat(c.style.getPropertyValue('--w')) });
+      else { if (body && !body.endsWith('\n')) body += '\n'; walk(c); }
+    }
+  })(root);
+  if (root === $('body') && body.endsWith('\n')) body = body.slice(0, -1);
+  return { body, places: places.map((p) => ({ ...p, at: Math.min(p.at, body.length) })) };
+}
+const offsetOf = (node, off) => { const r = document.createRange(); r.setStart($('body'), 0); r.setEnd(node, off); return readBody(r.cloneContents()).body.length; };
+const caretOffset = () => (lastCaret && $('body').contains(lastCaret.startContainer) ? Math.min(offsetOf(lastCaret.startContainer, lastCaret.startOffset), current.body.length) : current.body.length);
+function rangeAt(at) {
+  const r = document.createRange(); r.selectNodeContents($('body')); r.collapse(false);
+  const w = document.createTreeWalker($('body'), NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode()); ) {
+    const len = n.data.replaceAll(SPOT, '').length;
+    if (at <= len) { r.setStart(n, at + (n.data.length - len)); r.collapse(true); break; } // a spot only ever leads its text
+    at -= len;
+  }
+  return r;
+}
+function writeAt(at = caretOffset()) { // focus the page with the caret `at` characters in
+  const r = rangeAt(at), sel = getSelection();
+  $('body').focus({ preventScroll: true }); sel.removeAllRanges(); sel.addRange(r);
+}
+// dictation and prompts treat the page like a plain text field
+Object.defineProperty($('body'), 'value', { get: () => readBody().body, set(v) { current.places = readBody().places; current.body = v; renderBody(); } });
+function saveSoon(ms = 1000) { current.edits = (current.edits || 0) + 1; renderMeta(); clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; persist(); }, ms); }
+
+// where a picture dropped at x, y would land: a side, and a gap between words (or beside another picture)
+function spotAt(x, y) {
+  const el = $('body'), col = el.getBoundingClientRect(), t = (x - col.left) / col.width, body = current.body;
+  const side = t < 1 / 3 ? 'left' : t > 2 / 3 ? 'right' : 'center', px = Math.min(Math.max(x, col.left + 2), col.right - 2);
+  const over = document.elementFromPoint(px, y)?.closest('#body .pic');
+  if (over) {
+    const p = current.places.find((q) => q.name === over.dataset.name), b = over.getBoundingClientRect();
+    const past = p.side === 'center' ? y > b.top + b.height / 2 : (px > b.left + b.width / 2) !== (p.side === 'right');
+    return { at: p.at, side: p.side === 'center' ? side : p.side, beside: p.name, past, y: p.side === 'center' && past ? b.bottom : b.top };
+  }
+  const r = document.caretRangeFromPoint(px, y);
+  let at = y < col.top ? 0 : r && el.contains(r.startContainer) ? Math.min(offsetOf(r.startContainer, r.startOffset), body.length) : body.length;
+  if (side === 'center') { // between lines
+    const a = body.lastIndexOf('\n', at - 1) + 1, b = body.indexOf('\n', at) + 1 || body.length;
+    at = at > 0 && at - a > b - at ? b : at === 0 ? 0 : a;
+  } else while (at > 0 && !/\s/.test(body[at - 1])) at--; // never inside a word
+  return { at, side, y: rangeAt(at).getClientRects()[0]?.top || y };
+}
+function placePic(name, spot) {
+  const all = placesOf(current), was = all.find((p) => p.name === name), rest = all.filter((p) => p !== was);
+  let i = spot.beside ? rest.findIndex((p) => p.name === spot.beside) + (spot.past ? 1 : 0) : rest.findIndex((p) => p.at > spot.at);
+  if (i < 0) i = rest.length;
+  rest.splice(i, 0, { ...was, at: spot.at, side: spot.side });
+  const writing = document.activeElement === $('body'), caret = caretOffset();
+  current.places = rest;
+  renderBody(); saveSoon();
+  if (writing) writeAt(caret);
+}
+
+// paste, drop or pick pictures and videos; an empty new page is created first so they have somewhere to live
+async function addPics(files, spot) {
+  const all = [...files], media = all.filter((f) => /^(image\/(png|jpeg|gif|webp)|video\/(mp4|quicktime|x-m4v|webm))$/.test(f.type));
+  const e = current, say = (t) => { if (e === current) $('meta').textContent = t; };
+  if (all.length && !media.length) return say('That kind of file can’t go on a page. Try a JPEG, PNG, MP4 or MOV.');
+  if (!media.length) return;
+  spot = spot || { at: caretOffset(), side: e.body.trim() ? 'right' : 'center' };
+  let problem = '';
+  try {
+    await flush();
+    if (!e.id) {
+      const saved = await api('', { method: 'POST', body: JSON.stringify({ body: e.body, title: e.title }) });
+      Object.assign(e, { id: saved.id, updated: saved.updated }); entries.unshift(e);
+      if (e === current) $('del').hidden = false;
+    }
+  } catch (err) { return say(`Not added: ${err.message}`); }
+  for (const f of media) {
+    const video = f.type.startsWith('video/');
+    if (f.size > (video ? 1024 : 20) * 1048576) { problem = video ? 'Videos can be up to 1 GB.' : 'Pictures can be up to 20 MB.'; continue; }
+    say(video ? 'Adding your video…' : 'Adding your picture…');
+    try {
+      const { images } = await api(`/${e.id}/images`, { method: 'POST', headers: { 'Content-Type': f.type }, body: f });
+      const name = images.find((n) => !(e.images || []).includes(n));
+      e.places = [...placesOf(e), { name, at: e.body.length, side: 'right', w: spot.side === 'center' ? 60 : 42 }];
+      e.images = images;
+      if (e === current) { placePic(name, { ...spot, at: Math.min(spot.at, e.body.length) }); spot = { ...spot, beside: name, past: true }; }
+    } catch (err) { problem = `Not added: ${err.message}`; }
+  }
+  if (e === current) { renderMeta(); if (problem) say(problem); }
+}
+function renderPage() {
+  const e = current, d = new Date(e.created);
+  $('when').textContent = `${d.toLocaleDateString(undefined, { weekday: 'long' })} ${partOfDay(d)} · ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })} · ${clock(e.created)}`;
+  $('title').value = e.title === NEW_TITLE ? '' : e.title;
+  renderBody();
+  $('body').dataset.ph = greeting(); $('body').classList.remove('prompted'); $('nudge').querySelector('span').textContent = 'Give me a prompt';
+  $('del').hidden = !e.id;
+  renderMeta();
+  setTab(tab);
+}
+
+function renderMeta() {
+  const has = current.body.trim().length > 0;
+  const saved = current.id && (current.edits || 0) === (current.kept || 0); // everything typed so far is on disk
+  $('meta').textContent = has ? wordsLabel(current.body) + (saved ? ' · Saved' : '') : '';
+  $('nudge').hidden = has;
+  $('saveBtn').disabled = !has;
+  $('saveBtn').hidden = !current.fresh; // pages save themselves; Save just files a brand-new one away
+  $('reflectBtn').disabled = !has;
+  $('tab-reflect').disabled = !has && !current.messages.length;
+}
+
+function renderThread(extra = '') {
+  const from = seen.e === current ? seen.n : current.messages.length; // only new messages animate in
+  $('quote').textContent = current.body;
+  $('quote').style.cssText = ribbonOf(current); tintGlow();
+  $('rDate').textContent = current.title;
+  $('thread').innerHTML = current.messages.map((m, i) => `<div class="msg ${m.role}${i >= from ? ' rise' : ''}">${esc(m.text)}` +
+    `${m.role === 'ai' ? `<span class="sig">Sage</span>` : ''}</div>`).join('') + extra;
+  seen = { e: current, n: current.messages.length };
+  $('reflect').scrollTo({ top: 1e9, behavior: 'smooth' });
+}
+
+function placePill(pill, b) { pill.style.width = b.offsetWidth + 'px'; pill.style.transform = `translateX(${b.offsetLeft}px)`; }
+function movePill() { placePill($('pill'), $(`tab-${tab}`)); placePill($('viewPill'), $(`view-${view}`)); }
+
+/* ---------- all entries ---------- */
+// A page's ribbon takes the colour of its feeling; plain brown when it has none.
+const MOOD = { joyful: ['#FFC53D', '#FF8A3D'], grateful: ['#F2A65A', '#E57A6B'], hopeful: ['#3DDC97', '#FFC53D'], calm: ['#3DDC97', '#4FA3FF'],
+  reflective: ['#A86A90', '#4F7BFF'], tired: ['#9C8A78', '#6B7A92'], sad: ['#4F7BFF', '#5B6B9C'], anxious: ['#B08BE0', '#A86A90'], angry: ['#FF5924', '#C2342B'] };
+// what each feeling is called on screen; the stored words stay as they are
+const FEEL = { joyful: 'Happy', grateful: 'Thankful', hopeful: 'Hopeful', calm: 'Calm', reflective: 'Thinking', tired: 'Tired', sad: 'Low', anxious: 'Stressed', angry: 'Angry' };
+// your own categories: stored on a page as mood 'c:<name>' and one of these ribbon colours (server.js knows how many)
+const TINTS = [['#2FC4B2', '#1F7F93'], ['#FF8FB1', '#D9577F'], ['#C6D94A', '#7FA33A'], ['#7CC8FF', '#4C8BD6'], ['#D9714A', '#8F3F2C'], ['#D3A6FF', '#8C6BD9'], ['#E8C46A', '#A9803A'], ['#D8CDBF', '#978B7D']];
+const TINT_NAMES = ['Teal', 'Pink', 'Lime', 'Sky', 'Brick', 'Lilac', 'Gold', 'Sand'];
+const learn = (e) => { if (/^c:/.test(e.mood)) { MOOD[e.mood] = TINTS[e.tint] || TINTS[0]; FEEL[e.mood] = e.mood.slice(2); } };
+const NONE = 'No mood', moodOf = (e) => MOOD[e.mood] ? e.mood : 'none'; // 'none' is only a filter, never stored
+const ribbon = (m) => { const [a, b] = MOOD[m] || ['var(--plain)', 'var(--plain-2)']; return `--a:${a};--b:${b}`; };
+const mark = (m) => `<i class="mark" style="${ribbon(m)}"></i>`;
+const ribbonOf = (e) => ribbon(e.mood);
+const dm = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; // 19/12
+const rest = (body) => body.trim().split('\n').slice(1).join('\n').trim();
+
+const pick = { mood: '' };
+// only what Sage has actually found on your pages, most common first
+function found(of) { const n = {}; entries.flatMap(of).forEach((k) => { if (k) n[k] = (n[k] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b)); }
+const moodsFound = () => found((e) => [MOOD[e.mood] ? e.mood : '']);
+function renderFilters() {
+  const moods = moodsFound();
+  if (moods.length && entries.some((e) => moodOf(e) === 'none')) moods.push('none');
+  if (!moods.includes(pick.mood)) pick.mood = '';
+  const chip = (v, label) => `<button class="chip" data-mood="${esc(v)}" aria-pressed="${pick.mood === v}">${v && mark(v)}${label}</button>`;
+  $('filters').hidden = !entries.length;
+  $('filters').innerHTML = (moods.length ? chip('', 'All') : '') +
+    moods.map((m) => chip(m, esc(FEEL[m] || NONE))).join('');
+}
+
+function renderAll(animate = true, animateNew = animate) {
+  renderFilters();
+  $('allTitle').textContent = 'Your pages'; $('viewSeg').hidden = $('find').hidden = false;
+  const q = $('q').value.toLowerCase().trim();
+  const filtering = q || pick.mood;
+  const list = entries.filter((e) => (!pick.mood || moodOf(e) === pick.mood)).filter((e) => !q || e.title.toLowerCase().includes(q) || e.body.toLowerCase().includes(q) || e.messages.some((m) => m.text.toLowerCase().includes(q)))
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.created - a.created);
+  const n = entries.length;
+  $('allMeta').textContent = filtering ? `${list.length} of ${n}` : `${n} page${n === 1 ? '' : 's'}`;
+  for (const v of ['cards', 'list']) $(`view-${v}`).setAttribute('aria-selected', v === view);
+  const rise = animate ? ' rise' : '', delay = (i) => animate ? `animation-delay:${Math.min(i, 12) * 60}ms` : '';
+  const more = (e) => `<button class="more" data-more="${e.id}" aria-haspopup="menu" aria-label="Options for ${esc(e.title)}" title="Options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg></button>`;
+  const now = new Date();
+  const today = filtering ? '' : `<button class="card today${animateNew ? ' rise' : ''}" data-new><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span>` +
+      `<span class="when">${now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span><strong>New entry</strong></button>`;
+  if (filtering && !list.length) { $('allBody').innerHTML = `<p class="empty-all">Nothing about that yet.</p>`; return movePill(); }
+  // group into Pinned, then months; each group folds away
+  const groups = new Map();
+  for (const e of list) { const k = e.pinned ? 'Pinned' : monthName(e.created); groups.set(k, [...(groups.get(k) || []), e]); }
+  let k = 0; // running index so the stagger flows across groups
+  const section = (name, es, body) => { const shut = !filtering && !(folds.get(name) ?? openFirst(name));
+    return `<section class="group${shut ? ' shut' : ''}"><button class="month" data-month="${esc(name)}" aria-expanded="${!shut}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>${esc(name)}<span>${es.length}</span></button><div class="rows"><div>${body}</div></div></section>`; };
+  const cardsOf = (es, lead) => {
+      const cols = Math.max(1, Math.floor(($('allBody').clientWidth + 16) / (250 + 16)));
+      const html = [lead, ...es.map((e) => { const i = k++;
+        const d = new Date(e.created);
+        return `<div class="card-wrap"><button class="card${rise}" data-id="${e.id}" style="${ribbonOf(e)};${delay(i + 1)}"><span class="ribbon"></span>` +
+          `<span class="when">${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${d.toLocaleDateString(undefined, { weekday: 'long' })}</span>` +
+          `<strong>${esc(e.title)}</strong></button>${more(e)}</div>`;
+      })].filter(Boolean);
+      // deal the cards into columns left to right, so the newest pages stay along the top row
+      return `<div class="cards">${Array.from({ length: cols }, (_, c) => `<div>${html.filter((_, i) => i % cols === c).join('')}</div>`).join('')}</div>`;
+  };
+  const listOf = (es) => `<div class="list">${es.map((e) => { const i = k++;
+        const r = rest(e.body).replace(/\s+/g, ' ');
+        return `<button class="item${rise}" data-id="${e.id}" style="${ribbonOf(e)};${delay(i)}"><span class="orb"></span><time>${dm(new Date(e.created))}</time>` +
+          `<span class="txt"><strong>${esc(e.title)}</strong>${esc(r)}</span><span class="meta">${wordsLabel(e.body)}</span></button>`;
+      }).join('')}</div>`;
+  $('allBody').innerHTML = (today ? cardsOf([], today) : '') +
+    [...groups].filter(([, es]) => es.length).map(([name, es]) => section(name, es, view === 'cards' ? cardsOf(es, '') : listOf(es))).join('');
+  movePill();
+}
+
+function renderBin() {
+  $('allTitle').textContent = 'Torn out'; $('viewSeg').hidden = $('find').hidden = $('filters').hidden = true;
+  $('allMeta').textContent = `${bin.length} page${bin.length === 1 ? '' : 's'}`;
+  if (!bin.length) { $('allBody').innerHTML = '<p class="empty-all">Nothing torn out.</p>'; return; }
+  const left = (e) => Math.max(1, 30 - Math.floor((Date.now() - e.deleted) / 864e5));
+  $('allBody').innerHTML = `<p class="bin-note">Torn-out pages stay here for 30 days, then they're gone for good.</p><div class="list">${bin.map((e, i) =>
+    `<div class="item binned rise" style="${ribbonOf(e)};animation-delay:${Math.min(i, 12) * 60}ms"><span class="orb"></span><time>${dm(new Date(e.created))}</time>` +
+    `<span class="txt"><strong>${esc(e.title)}</strong>${left(e)} day${left(e) === 1 ? '' : 's'} left</span>` +
+    `<span class="acts"><button class="btn ghost" data-restore="${e.id}">Put back</button><button class="btn ghost" data-forever="${e.id}">Delete for good</button></span></div>`).join('')}</div>`;
+}
+
+// moving between the wall and a page crossfades the whole view (View Transitions), where the engine has it
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// each view brings its own entrance (cards rise, the page settles), so switching needs no extra layer
+const showBin = showBinNow, showAll = showAllNow, open = openNow;
+// Settings and Releases: `back` leads from Releases to Settings, and from Settings to wherever you were
+let cameFrom = { mode: 'all' }, fromLook = false, lookY = 0; // fromLook: this page was opened from Looking back, so back returns to the same spot there
+function tintGlow() { // the light at the top takes an open page's feeling, and its own colours everywhere else
+  const [a, b] = (mode === 'page' && current && MOOD[current.mood]) || [], g = document.querySelector('main').style;
+  const mid = a && `color-mix(in srgb, ${a}, ${b})`;
+  [b, mid, a, a, mid, b, mid, b].forEach((c, i) => c ? g.setProperty(`--g${i + 1}`, c) : g.removeProperty(`--g${i + 1}`));
+}
+function liftGlow() { // the light belongs to the page, so it goes up with whichever one is being scrolled
+  const page = [...document.querySelectorAll('.scroll')].find((x) => x.clientHeight);
+  $('glow').style.translate = `0 ${-Math.min(700, Math.max(0, page ? page.scrollTop : 0))}px`;
+}
+addEventListener('scroll', liftGlow, { capture: true, passive: true });
+function setMode(m) {
+  mode = m; tintGlow(); requestAnimationFrame(liftGlow);
+  if (['settings', 'releases', 'privacy', 'look'].includes(m)) document.body.dataset.leaf = m; else delete document.body.dataset.leaf;
+  $('backBtn').title = { settings: 'Back', releases: 'Back to Settings', privacy: 'Back to Settings' }[m] || (m === 'page' && fromLook ? 'Back to Looking back' : 'Back to your pages');
+  $('backBtn').setAttribute('aria-label', $('backBtn').title);
+}
+function showLeaf(m) {
+  if (!document.body.dataset.leaf || mode === 'look') cameFrom = { mode, tab };
+  stopListening(); flush();
+  document.body.classList.remove('all-mode', 'focus', 'index-open');
+  setMode(m); renderNav();
+  $(m).scrollTop = 0; play($(m), 'fade'); $(m).querySelector('h1').focus({ preventScroll: true });
+  if (m === 'look') { renderLook(); openTree(); moodSoon(0); openFinds(); } if (m === 'settings') refreshStatus(); if (m === 'releases' && !up.newer) askUpdate();
+}
+function goBack() {
+  if (mode === 'releases' || mode === 'privacy') return showLeaf('settings');
+  if (mode === 'page' && fromLook) { const y = lookY; showLeaf('look'); $('look').scrollTop = y; return; }
+  if (mode !== 'settings') return showAll();
+  if (cameFrom.mode === 'look') return showLeaf('look');
+  if (cameFrom.mode === 'bin') return showBin();
+  if (cameFrom.mode !== 'page' || !current) return showAll();
+  open(current); setTab(cameFrom.tab);
+}
+/* ---------- the memory tree: twelve branches, one for each month, and a ribbon tied on for every page.
+   The tree is grown from a fixed seed, so it is the same for everyone and never changes; only leaves are added.
+   What Sage has filed each page under gives the leaves their colour and the whole tree its light. ---------- */
+const NOISE = 'vec3 sway(vec3 p, float t) { float k = smoothstep(.7, 2.8, p.y) * length(p.xz); return vec3(sin(t * .62 + p.y * 1.7 + p.x), .3 * sin(t * .8 + p.z * 2.), cos(t * .53 + p.y * 1.3 + p.z)) * .016 * k; }';
+const HILL = 'float hill(vec2 p) { float r = length(p); return .15 * exp(-r * r * 1.5) - .07 + .022 * sin(p.x * 3.1 + 1.) * sin(p.y * 2.7) + .010 * sin(p.x * 7.3 + p.y * 5.1); }'; // same sum as hill() below
+const hill = (x, z) => .15 * Math.exp(-(x * x + z * z) * 1.5) - .07 + .022 * Math.sin(x * 3.1 + 1) * Math.sin(z * 2.7) + .010 * Math.sin(x * 7.3 + z * 5.1);
+// what the light sees first is lit, everything behind it is in shade
+const SHADE = `uniform highp sampler2DShadow dusk; uniform mat4 sun; uniform vec3 KEY;
+float sunlit(vec3 p, float soft) { vec3 q = (sun * vec4(p, 1.)).xyz * .5 + .5; float a = 0.; for (int i = 0; i < 8; i++) { float f = float(i) + .5, g = f * 2.4; a += texture(dusk, vec3(q.xy + vec2(cos(g), sin(g)) * sqrt(f / 8.) * soft, q.z - .0016)); } return a / 8.; }`;
+const GRAIN = `float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+const EDGE = 'float reach(vec2 p) { float a = atan(p.y, p.x); return length(p) * (1. + .16 * sin(a * 2. + .7) + .10 * sin(a * 3. - 1.) + .05 * sin(a * 7.)); }';
+const SHADERS = {
+  land: [`in vec2 q; uniform mat4 vp; out vec3 P; ${HILL} void main() { P = vec3(q.x, hill(q), q.y); gl_Position = vp * vec4(P, 1.); }`,
+  `in vec3 P; uniform float life, day; out vec4 o; ${SHADE} ${EDGE} ${GRAIN}
+void main() {
+  float r = length(P.xz), s = sunlit(P, .012), e = reach(P.xz), m = vn(P * 5.) * .6 + vn(P * 17.) * .4, foot = 1. - .6 * exp(-max(r - .13, 0.) * 8.);
+  vec3 night = mix(vec3(.050, .046, .038), vec3(.150, .142, .118), s) * (.75 + .5 * m) * foot, noon = mix(vec3(.60, .57, .45), vec3(.83, .80, .67), s) * (.93 + .12 * m) * mix(1., foot, .7);
+  vec3 c = mix(night, noon, day); c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, .35 + .65 * life);
+  float a = smoothstep(2.3, .35, e); a *= a * .96; o = vec4(c * a, a); }`],
+  grass: [`in vec3 at; in vec3 k; uniform mat4 vp; uniform float t, px; out vec3 P; out float u, tone, cover, s0; ${HILL} ${SHADE}
+void main() { s0 = sunlit(vec3(at.x, hill(at.xz) + .02, at.z), .008); int i = gl_VertexID; u = float(i / 2) / 3.; float s = i % 2 == 0 ? -1. : 1., w = .0034 * (1. - u * u); tone = fract(k.y * 7.);
+  float lean = k.x * (.45 + .7 * tone) * u * u + .012 * u * u * sin(t * .9 + at.x * 2.3 + at.z * 1.7);
+  P = vec3(at.x, hill(at.xz) - .004, at.z) + vec3(0., k.x * u, 0.) + vec3(cos(k.y), 0., sin(k.y)) * lean; vec4 c = vp * vec4(P, 1.); float need = .55 * c.w / px; cover = clamp(w / need, .25, 1.);
+  P += vec3(cos(k.z), 0., sin(k.z)) * s * max(w, need * (1. - u)); gl_Position = vp * vec4(P, 1.); }`,
+  `in vec3 P; in float u, tone, cover, s0; uniform float life, day; out vec4 o; ${EDGE} void main() {
+  float s = s0;
+  vec3 night = mix(vec3(.066, .062, .050), mix(vec3(.26, .255, .20), vec3(.41, .39, .31), tone), u) * mix(.42, 1., s), noon = mix(vec3(.62, .60, .46), mix(vec3(.50, .52, .34), vec3(.74, .70, .50), tone), u) * mix(.76, 1.04, s);
+  vec3 c = mix(night, noon, day); c = mix(vec3(dot(c, vec3(.3, .5, .2))) * vec3(1.05, .99, .9), c, .3 + .7 * life);
+  float a = smoothstep(2.0, .5, reach(P.xz)) * smoothstep(0., .3, u) * cover; o = vec4(c * a, a); }`],
+  wood: [`in vec3 p, n; in vec4 k; uniform mat4 vp; uniform float t, px; out vec3 P, S, N; out vec3 K; flat out float mine; out float cover; ${NOISE}
+void main() { S = p; P = p + sway(p, t); N = n; K = k.yzw; mine = k.x; float need = .62 * (vp * vec4(P, 1.)).w / px; cover = clamp(k.y / need, .3, 1.); // a twig thinner than a pixel is drawn a pixel wide, but fainter
+  P += n * max(0., need - k.y); gl_Position = vp * vec4(P, 1.); }`,
+  `in vec3 P, S, N, K; flat in float mine; in float cover; uniform vec3 eye; uniform float life, day, far, month; out vec4 o; ${SHADE} ${GRAIN}
+float bark(vec3 p, float trunk) { // long furrows that wind with the trunk, finer grain further out
+  float a = p.y * 1.5, c = cos(a), s = sin(a); vec3 q = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+  float w = vn(q * vec3(9., 4., 9.)) * 1.6, f = 1. - abs(2. * vn(q * vec3(40., 5., 40.) + w) - 1.), g = vn(q * vec3(96., 22., 96.));
+  return mix(.3 + vn(p * 62.) * .3 + vn(p * 130.) * .2, f * .7 + g * .5, trunk); }
+void main() {
+  vec3 V = normalize(eye - P), n = normalize(N); float thick = smoothstep(.006, .035, K.x), h = .55;
+  if (thick > .04) { h = bark(S, K.y); vec2 e = vec2(.004, 0.); vec3 g = (vec3(bark(S + e.xyy, K.y), bark(S + e.yxy, K.y), bark(S + e.yyx, K.y)) - h) / e.x; n = normalize(n - (g - n * dot(g, n)) * .0085 * thick); }
+  float s = sunlit(S + normalize(N) * .012, .0022), key = max(dot(n, KEY), 0.) * s, sky = .5 + .5 * n.y, back = max(dot(n, normalize(vec3(.7, .25, -.6))), 0.), rim = pow(1. - max(dot(n, V), 0.), 3.);
+  float deep = K.z * mix(1., .58 + .52 * h, thick) * mix(.62, 1., smoothstep(.05, .5, S.y));                    // creases, forks and the foot of the tree keep the dark
+  vec3 night = mix(vec3(.93, .88, .825), vec3(1., .95, .89), 1. - thick) * (.72 + .36 * h) * (mix(vec3(.115, .106, .10), vec3(.33, .315, .30), sky) * deep + vec3(.60, .57, .53) * key * mix(.6, 1., deep) + vec3(.18, .16, .145) * back * deep) + rim * vec3(.09, .08, .07) * deep;
+  vec3 noon = mix(mix(vec3(.52, .41, .325), vec3(.80, .675, .55), h * .9 + .05), vec3(.70, .585, .48), (1. - thick) * .8) * (mix(vec3(.44, .40, .37), vec3(.66, .66, .68), sky) * deep + vec3(.92, .84, .72) * key * mix(.6, 1., deep) + vec3(.12, .10, .09) * back);
+  vec3 c = mix(night, noon, day); float grey = dot(c, vec3(.3, .5, .2));
+  c = mix(vec3(grey) * vec3(1.03, .99, .93), c, .3 + .7 * life) * mix(mix(.66, 1.08, life), 1., day);
+  float a = cover * mix(1., .62, clamp((length(eye - P) - far) * .55, 0., 1.)); // softening into the air on the far side
+  if (month >= 0. && mine >= 0. && abs(mine - month) > .5) a *= .3;
+  o = vec4(c * a, a); }`],
+  leaf: [`in vec3 q, at, dir, up, ca, cb; in vec4 m; uniform mat4 vp; uniform float t, hot, month; out vec3 P, N, A, B, Q; out float lit, far2; ${NOISE}
+vec3 tail(float u, float v, float side, float L, float beat, vec3 s, vec3 z) { // narrow at the knot, falling in a slow curl, cut to a swallowtail like the ribbons on the cards
+  float len = L * (side < 0. ? 1. : .78), cut = u - (1. - abs(v)) * .10 * pow(u, 9.), k = side * .30 + .75 * u * sin(u * 2.4 + beat + side * 1.3), w = L * .084 * mix(.42, 1., smoothstep(0., .22, u));
+  return (s * cos(k) + z * sin(k)) * v * w + s * side * L * (.018 + .27 * u - .10 * u * u) + vec3(0., -cut * len, 0.) + z * L * (side * .02 + u * (.10 * sin(u * 4.6 + beat * 2. + side) + .045 * sin(t * 1.05 + beat + u * 2.2 + side))); }
+void main() { // q: along, across, and which piece: two tails, the turn round the twig, the knot. m: length, how thick the twig is, its month and when it stirs, which page
+  float mine = floor(m.z / 10.), beat = m.z - mine * 10., u = q.x, v = q.y, L = m.x; far2 = month >= 0. && abs(mine - month) > .5 ? .3 : 1.; lit = abs(m.w - hot) < .5 ? 1. : 0.; L *= 1. + .12 * lit;
+  vec3 D = vec3(0., -1., 0.), o = normalize(vec3(up.x, 0., up.z) + 1e-4), s = normalize(cross(o, D)); float a = (beat - 3.14) * .15; s = s * cos(a) + o * sin(a); vec3 z = cross(D, s); if (dot(z, o) < 0.) z = -z;
+  vec3 hub = at + D * (m.y + L * .036) + z * (m.y * .7 + L * .02);
+  if (q.z < 1.5) { float side = q.z < .5 ? -1. : 1.; vec3 c = tail(u, v, side, L, beat, s, z); P = hub + c; N = cross(tail(u + .02, v, side, L, beat, s, z) - c, tail(u, v + .2, side, L, beat, s, z) - c); }
+  else if (q.z < 2.5) { vec3 e = normalize(cross(dir, vec3(.13, 1., .21))), f = cross(dir, e); float g = u * 6.2832; N = e * cos(g) + f * sin(g); P = at + dir * v * L * .058 + N * (m.y + L * (.008 + .010 * (1. - v * v))); }
+  else { float g = u * 6.2832; N = s * cos(g) + z * sin(g) + D * v * .9; P = hub + D * v * L * .036 + (s * cos(g) * .046 + z * sin(g) * .036) * L * sqrt(1. - .72 * v * v); }
+  N = normalize(N + 1e-6);
+  P += sway(at, t); A = ca; B = cb; Q = q; gl_Position = vp * vec4(P, 1.); }`,
+  `in vec3 P, N, A, B, Q; in float lit, far2; uniform vec3 eye; uniform float life, day, far; out vec4 o; ${SHADE}
+void main() {
+  vec3 V = normalize(eye - P), n = normalize(N); if (dot(n, V) < 0.) n = -n; float v = abs(Q.y), aa = fwidth(Q.y), tail = Q.z < 1.5 ? 1. : 0.;
+  float s = mix(1., sunlit(P + KEY * .07, .009), .45), front = max(dot(n, KEY), 0.), through = max(-dot(n, KEY), 0.), sheen = pow(max(dot(reflect(-KEY, n), V), 0.), 9.) * s;
+  vec3 tint = mix(A, B, tail * Q.x); tint = max(mix(vec3(dot(tint, vec3(.3, .59, .11))), tint, mix(1.14, 1.10, day) - .38 * (1. - life)), 0.);
+  vec3 c = tint * (mix(.60, .72, day) + .10 * n.y + s * (mix(.56, .40, day) * front + mix(.40, .30, day) * through)) + mix(tint, vec3(1.), .35) * sheen * mix(.20, .16, day);
+  c *= 1. - .13 * tail * smoothstep(.80 - aa, .80 + aa, v) * smoothstep(.95 + aa, .95 - aa, v) * clamp(1.4 - aa * 5., 0., 1.);     // a stitched hem, seen up close
+  c *= mix(1., .62 + .38 * smoothstep(0., .16, Q.x), tail) * (Q.z > .5 && Q.z < 1.5 ? .90 : 1.) * mix(1., 1. - .30 * v * v, 1. - tail); // darker where it is gathered
+  c *= mix(mix(.74, 1.04, life), 1., day); c += lit * mix(vec3(.09), vec3(.05), day);
+  float a = mix(1., .66, clamp((length(eye - P) - far) * .55, 0., 1.)) * far2;
+  o = vec4(max(c, 0.) * a, a); }`],
+  blur: [`out vec2 uv; void main() { uv = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.); gl_Position = vec4(uv * 2. - 1., 0., 1.); }`,
+  `in vec2 uv; uniform sampler2D img; uniform vec2 by; uniform float cut; out vec4 o;
+void main() { vec3 c = vec3(0.); for (int i = -5; i <= 5; i++) { vec3 s = texture(img, uv + by * float(i)).rgb; float x = float(i); c += s * exp(-x * x * .11) * mix(1., smoothstep(.34, .95, max(s.r, max(s.g, s.b))), cut); } o = vec4(c * .19, 1.); }`],
+  show: [null, `in vec2 uv; uniform sampler2D img, glow; uniform float power; out vec4 o; void main() { vec4 c = texture(img, uv); c.rgb += texture(glow, uv).rgb * power; o = vec4(c.rgb, max(c.a, max(c.r, max(c.g, c.b)))); }`],
+};
+const V3 = { add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit: (a) => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
+const tree = { gl: null, wood: null, sites: [], tips: [], leaves: [], t: 0, last: 0, raf: 0, hot: -1, month: -1, touched: 0, life: .6, lifeNow: .6, base: 7,
+  cam: { yaw: .4, pitch: .13, zoom: 1.12, x: 0, y: 1.4, z: 0 }, goal: null };
+const WHOLE = { pitch: .13, zoom: 1, x: 0, y: 1.68, z: 0 }, FOV = .58;
+
+function seedling() { // always the same tree: roots, trunk and limbs are one surface, melted together where they meet; only the twigs are drawn on their own
+  let s = 20261; const rnd = () => { s = (s + 0x6D2B79F5) | 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const { add, dot, cross, unit } = V3, verts = [], idx = [], sites = Array.from({ length: 12 }, () => []), tips = [], mids = [], thick = [];
+  const across = (d) => unit(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), gap = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2), mix = (a, b, u) => a.map((x, i) => x + (b[i] - x) * u);
+  const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const bend = (ctrl, step, soft) => { // a line through these points, evenly spaced, with every corner rounded off
+    let pts = [ctrl[0]]; for (let i = 1; i < ctrl.length; i++) { const n = Math.max(1, Math.round(gap(ctrl[i - 1], ctrl[i]) / step)); for (let j = 1; j <= n; j++) pts.push(mix(ctrl[i - 1], ctrl[i], j / n)); }
+    for (let k = 0; k < soft; k++) pts = pts.map((p, j) => j && j < pts.length - 1 ? p.map((x, c) => (pts[j - 1][c] + 2 * x + pts[j + 1][c]) / 4) : p); return pts; };
+  const tube = (pts, rad, sides, month) => { // rad: how thick at each point
+    let nrm = null; const first = verts.length / 10;
+    pts.forEach((p, i) => {
+      const d = unit(add(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)], -1)); nrm = nrm ? unit(add(nrm, d, -dot(nrm, d))) : across(d); const bi = cross(d, nrm);
+      for (let j = 0; j < sides; j++) { const a = j / sides * Math.PI * 2, n = add(nrm.map((x) => x * Math.cos(a)), bi, Math.sin(a)); verts.push(...add(p, n, rad[i]), ...n, month, rad[i], 0, 1); }
+      if (i) for (let j = 0; j < sides; j++) { const a = first + (i - 1) * sides + j, b = first + (i - 1) * sides + (j + 1) % sides; idx.push(a, b, a + sides, b, b + sides, a + sides); }
+    }); };
+  const walk = (p, d, len, n, wild, lift) => { const pts = [p]; let w = [0, 0, 0]; for (let i = 0; i < n; i++) { w = w.map((x) => x * .72 + (rnd() - .5) * wild); d = unit(add(add(d, w), [0, lift, 0])); p = add(p, d, len / n); pts.push(p); } return pts; }; // it wanders, but never jerks
+  const grow = (pts, rad, depth, month) => {
+    const kids = [0, 7, 4, 2][depth]; let roll = rnd() * 6.28;
+    for (let k = 0; k < kids; k++) {
+      const from = [0, .16, .22, .3][depth], at = from + (.97 - from) * (k + .2 + rnd() * .6) / kids, x = at * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(x)), p = mix(pts[i], pts[i + 1], x - i), d = unit(add(pts[i + 1], pts[i], -1));
+      const a = across(d), b = cross(d, a), turn = .62 + rnd() * .42 - .2 * at; roll += 2.4 + (rnd() - .5) * .8;
+      let side = add(a.map((x) => x * Math.cos(roll)), b, Math.sin(roll)); side = unit(add(side, unit([p[0], .5, p[2]]), .45)); // reaching out, towards the light
+      const nd = unit(add(d.map((x) => x * Math.cos(turn)), side, Math.sin(turn))), len = [0, .74, .36, .17][depth] * (1.15 - .55 * at) * (.75 + rnd() * .5), here = rad[i], r0 = Math.max(.0022, here * [0, .54, .5, .55][depth]);
+      const tw = walk(p, nd, len, [0, 18, 10, 6][depth], [0, .11, .12, .13][depth], [0, .03, .03, .022][depth]), rk = tw.map((_, j) => { const u = j / (tw.length - 1); return (r0 * (1 - u) ** .8 + .0008) * (1 + [0, .7, .3, .15][depth] * Math.exp(-u * len / (r0 * 2.4 + .004))); }); // widening where it joins
+      tube(tw, rk, [0, 9, 7, 5][depth], month);
+      if (here > .017) thick.push({ pts: tw.slice(0, 7), rad: rk.slice(0, 7).map((x, j) => x * (1.04 - .11 * j)), month });
+      for (const u of [[], [.38, .6, .82], [.35, .65], [.4]][depth]) { // where a ribbon can be tied
+        const y = u * (tw.length - 1), j = Math.min(tw.length - 2, Math.floor(y)); sites[month].push({ at: mix(tw[j], tw[j + 1], y - j), dir: unit(add(tw[j + 1], tw[j], -1)), r: rk[j] + (rk[j + 1] - rk[j]) * (y - j), up: unit(add([rnd() - .5, 0, rnd() - .5], unit([tw[j][0], 0, tw[j][2]]), 1.3)) });
+      }
+      if (depth < 3) grow(tw, rk, depth + 1, month);
+    }
+  };
+  // twelve strands, one a month: each runs from its own root up the trunk, shares a leader with its neighbours, then goes its own way
+  const lean = (y) => [.09 * Math.sin(y * 2.1 - .2), y, .06 * Math.sin(y * 1.6 + .9) - .045], leader = [0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4], fork = [.80, 1.02, .70, 1.12, .90], high = [.30, .95, .12, .62, .22, .84, .46, .04, .76, .28, 1, .14];
+  thick.push({ pts: bend([[0, -.2, 0], lean(.3), lean(.7), lean(1.0)], .05, 6), rad: [.12, .115, .1, .095, .09, .088, .086, .084, .082, .08, .078, .076, .074, .072, .07, .068, .066, .064, .062, .06, .055, .05, .045, .04, .035], month: -1 });
+  for (let i = 0; i < 12; i++) {
+    const az = i / 12 * 6.2832 + (rnd() - .5) * .3, g = leader[i], mates = leader.map((x, j) => x === g ? j : -1).filter((j) => j >= 0), way = (mates[0] + mates[mates.length - 1]) / 24 * 6.2832, y0 = fork[g], ring = (y, r, a) => add(lean(y), [Math.cos(a), 0, Math.sin(a)], r);
+    const ra = az - 1.5 + (rnd() - .5) * .35, reach = .5 + .62 * rnd(), curl = (rnd() - .5) * .9, root = [1, .78, .56, .38, .25].map((u, j) => { const d = reach * u, a = ra + curl * u * u + .12 * Math.sin(u * 9 + i), x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, hill(x, z) + [-.075, -.03, -.008, .012, .045][j], z]; });
+    const stem = [[.24, .150, -1.35], [.38, .112, -1.1], [.56, .088, -.75], [y0 - .1, .074, -.2]].map(([y, r, a]) => ring(y, r, az + a)), up = high[i] * 1.12 + .10, far = 1.42 - .16 * high[i] + (rnd() - .5) * .22;
+    const share = add(add(lean(y0), [Math.cos(way) * .27, .30 + .1 * high[mates[0]], Math.sin(way) * .27]), [Math.cos(az), .3, Math.sin(az)], .034), end = [Math.cos(az) * Math.cos(up) * far, 1.22 + Math.sin(up) * 1.5, Math.sin(az) * Math.cos(up) * far];
+    const a1 = mix(share, end, .36), a2 = mix(share, end, .7), sag = [-Math.sin(az), 0, Math.cos(az)], k = (rnd() - .5) * .30;
+    let pts = bend([...root, ...stem, share, add(add(a1, sag, k), [0, .10, 0]), add(add(a2, sag, -k * .7), [0, .07, 0]), end], .03, 34);
+    pts = pts.map((p, j) => { const q = j * .03, w = .017 * ease((j - 30) / 30); return add(p, [Math.sin(q * 7.1 + i) + .6 * Math.sin(q * 13.7 + i * 2), .5 * Math.sin(q * 9.3 + i * 3), Math.cos(q * 6.3 + i * 5) + .6 * Math.sin(q * 12.1 + i)], w); }); // a little crooked, as wood is
+    const near = (t) => pts.reduce((b, p, j) => gap(p, t) < gap(pts[b], t) ? j : b, 0), foot = near(stem[0]), top = near(share), n = pts.length - 1;
+    const rad = pts.map((_, j) => j < foot ? .004 + .050 * ease(j / foot) ** .75 : j < top ? .054 - .012 * (j - foot) / (top - foot) : .0395 * (1 - (j - top) / (n - top)) ** .78 + .0025);
+    for (let j = 0; j < foot; j++) { const u = j / foot, y = hill(pts[j][0], pts[j][2]) + rad[j] * (-2.6 + 3.3 * ease(u / .6)) - .045 * (1 - ease(u / .5)); pts[j] = [pts[j][0], y + (pts[j][1] - y) * ease((u - .4) / .5), pts[j][2]]; } // a root lies in the ground and slips under it
+    const lastThick = rad.findIndex((x, j) => j > top && x < .020), start = rad.findIndex((x, j) => j > top && x < .031);
+    thick.push({ pts: pts.slice(0, lastThick + 4), rad: rad.slice(0, lastThick + 4).map((x, j) => j > start ? x * (1 - .42 * ease((j - start) / (lastThick + 3 - start))) : x), month: i, top });
+    tube(pts.slice(start), rad.slice(start), 12, i);
+    const limb = pts.slice(top); grow(limb, rad.slice(top), 1, i);
+    tips.push(add(end, unit(add(end, [0, .9, 0], -1)), .5)); mids.push(limb[Math.floor(limb.length * .6)]);
+  }
+  // melt the thick wood into one skin: sample how far every point is from it, blending between strands, then stretch a mesh over the surface
+  const C = .0165, O = [-1.32, -.3, -1.32], X = 161, Y = 160, Z = 161, soft = 44, far = .075, sum = new Float32Array(X * Y * Z).fill(Math.exp(-soft * .1)), none = sum[0], one = new Float32Array(X * Y * Z).fill(9), best = new Float32Array(X * Y * Z).fill(9), whose = new Uint16Array(X * Y * Z), bits = [], at = (x, y, z) => x + X * (y + Y * z);
+  for (const strand of thick) {
+    const { pts, rad } = strand;
+    const seen = [];
+    for (let i = 1; i < pts.length; i++) {
+      const bit = bits.push([strand, i]) - 1;
+      const a = pts[i - 1], b = pts[i], ra = rad[i - 1], rb = rad[i], d = add(b, a, -1), [dx, dy, dz] = d, dd = dot(d, d) || 1e-9, m = Math.max(ra, rb) + far, lo = [0, 1, 2].map((c) => Math.max(0, Math.ceil((Math.min(a[c], b[c]) - m - O[c]) / C))), hi = [X, Y, Z].map((n, c) => Math.min(n - 1, Math.floor((Math.max(a[c], b[c]) + m - O[c]) / C)));
+      for (let z = lo[2]; z <= hi[2]; z++) for (let y = lo[1]; y <= hi[1]; y++) for (let x = lo[0]; x <= hi[0]; x++) {
+        const px = O[0] + x * C - a[0], py = O[1] + y * C - a[1], pz = O[2] + z * C - a[2], u = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / dd)), ex = px - dx * u, ey = py - dy * u, ez = pz - dz * u, v = Math.sqrt(ex * ex + ey * ey + ez * ez) - ra - (rb - ra) * u, q = x + X * (y + Y * z); // not Math.hypot: it is many times slower in Safari's engine
+        if (v < one[q]) { if (one[q] === 9) seen.push(q); one[q] = v; }
+        if (v < best[q]) { best[q] = v; whose[q] = bit; }
+      }
+    }
+    for (const q of seen) { if (one[q] < far) sum[q] += Math.exp(-soft * one[q]); one[q] = 9; }
+  }
+  for (let q = 0; q < sum.length; q++) sum[q] = sum[q] === none ? .1 : -Math.log(sum[q]) / soft; // now each holds its distance from the wood
+  const XY = X * Y, dist = (x, y, z) => { x = Math.max(0, Math.min(X - 1.001, (x - O[0]) / C)); y = Math.max(0, Math.min(Y - 1.001, (y - O[1]) / C)); z = Math.max(0, Math.min(Z - 1.001, (z - O[2]) / C)); const i = x | 0, j = y | 0, k = z | 0, u = x - i, v = y - j, w = z - k, q = i + X * j + XY * k, line = (q) => sum[q] + (sum[q + 1] - sum[q]) * u, face = (q) => line(q) * (1 - v) + line(q + X) * v; return face(q) * (1 - w) + face(q + XY) * w; };
+  const slope = ([x, y, z], e = C) => unit([dist(x + e, y, z) - dist(x - e, y, z), dist(x, y + e, z) - dist(x, y - e, z), dist(x, y, z + e) - dist(x, y, z - e)]);
+  const ids = new Int32Array(X * Y * Z).fill(-1), corner = (x, y, z) => { // one point of the skin in each little box the surface passes through
+    const key = at(x, y, z); if (ids[key] >= 0) return ids[key];
+    let p = [0, 0, 0], n = 0; for (let k = 0; k < 8; k++) for (let c = 0; c < 3; c++) if (!(k >> c & 1)) { const a = [k & 1, k >> 1 & 1, k >> 2], b = [...a]; b[c] = 1; const f = sum[at(x + a[0], y + a[1], z + a[2])], g = sum[at(x + b[0], y + b[1], z + b[2])]; if (f < 0 !== g < 0) { a[c] = f / (f - g); p = add(p, a); n++; } }
+    p = [x, y, z].map((v, c) => O[c] + (v + p[c] / n) * C); for (let k = 0; k < 2; k++) p = add(p, slope(p), -dist(...p));
+    const nor = slope(p, C * 1.4), [who, w] = bits[whose[at(...p.map((v, c) => Math.round((v - O[c]) / C)))]];
+    const d = unit(add(who.pts[Math.min(w + 1, who.pts.length - 1)], who.pts[Math.max(w - 1, 0)], -1)), open = Math.max(.25, Math.min(1, dist(...add(p, nor, .045)) / .043)), own = who.top === undefined ? who.month : w > who.top + 6 ? who.month : -1;
+    verts.push(...p, ...nor, own, Math.max(.02, who.rad[w]), ease((Math.abs(d[1]) - .45) / .4), open); const id = verts.length / 10 - 1; return ids[key] = id; };
+  for (let z = 1; z < Z - 1; z++) for (let y = 1; y < Y - 1; y++) for (let x = 1; x < X - 1; x++) {
+    const q = at(x, y, z), a = sum[q] < 0;
+    if (a !== sum[q + 1] < 0) { const [i, j, k, l] = [corner(x, y - 1, z - 1), corner(x, y, z - 1), corner(x, y, z), corner(x, y - 1, z)]; idx.push(i, j, k, i, k, l); }
+    if (a !== sum[q + X] < 0) { const [i, j, k, l] = [corner(x - 1, y, z - 1), corner(x, y, z - 1), corner(x, y, z), corner(x - 1, y, z)]; idx.push(i, j, k, i, k, l); }
+    if (a !== sum[q + XY] < 0) { const [i, j, k, l] = [corner(x - 1, y - 1, z), corner(x, y - 1, z), corner(x, y, z), corner(x - 1, y, z)]; idx.push(i, j, k, i, k, l); }
+  }
+  return { verts: new Float32Array(verts), idx: new Uint32Array(idx), sites, tips, mids };
+}
+
+let growing = null; // grown once, off to the side, so nothing on the page waits for it
+const growTree = () => growing ||= new Promise((done) => {
+  const help = Object.entries(V3).map(([k, f]) => `${k}: ${f}`).join(', '), url = URL.createObjectURL(new Blob([`const V3 = { ${help} }, hill = ${hill}; ${seedling}; const g = seedling(); postMessage(g, [g.verts.buffer, g.idx.buffer]);`], { type: 'text/javascript' }));
+  const w = new Worker(url), end = (g) => { w.terminate(); URL.revokeObjectURL(url); done(g); }; w.onmessage = (ev) => end(ev.data); w.onerror = () => end(seedling()); // no helper to be had: grow it here
+});
+setTimeout(growTree, 1500);
+
+function plantTree(grown) {
+  const gl = $('grove').getContext('webgl2', { antialias: false, powerPreference: 'low-power' }); if (!gl) return;
+  const prog = {}, SLOTS = ['p', 'n', 'k', 'q', 'at', 'dir', 'up', 'ca', 'cb', 'm'], all = { ...SHADERS, woodDark: [SHADERS.wood[0], 'void main() {}'], leafDark: [SHADERS.leaf[0], 'void main() {}'] };
+  for (const [name, [vs, fs]] of Object.entries(all)) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs || SHADERS.blur[0]], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + src); gl.compileShader(s); gl.attachShader(p, s); }
+    SLOTS.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); prog[name] = { p };
+  }
+  for (const [name, { p }] of Object.entries(prog)) { // asked only once all are under way, so they are prepared side by side
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error('memory tree', name, gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s))); return; }
+    const at = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const u = gl.getActiveUniform(p, i).name; at[u] = gl.getUniformLocation(p, u); }
+    prog[name] = { p, at };
+  }
+  const attr = (p, name, size, stride, off, each) => { const l = gl.getAttribLocation(p, name); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride * 4, off * 4); if (each) gl.vertexAttribDivisor(l, 1); };
+  const buf = (kind, data) => { const b = gl.createBuffer(); gl.bindBuffer(kind, b); if (data) gl.bufferData(kind, data, gl.STATIC_DRAW); return b; };
+  const wood = gl.createVertexArray(); gl.bindVertexArray(wood); buf(gl.ARRAY_BUFFER, grown.verts); attr(prog.wood.p, 'p', 3, 10, 0); attr(prog.wood.p, 'n', 3, 10, 3); attr(prog.wood.p, 'k', 4, 10, 6); buf(gl.ELEMENT_ARRAY_BUFFER, grown.idx);
+  const mesh = [], tri = []; for (const [part, rows, cols] of [[0, 22, 4], [1, 22, 4], [2, 14, 2], [3, 14, 4]]) { const first = mesh.length / 3; for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) { mesh.push(i / rows, j / cols * 2 - 1, part); if (i < rows && j < cols) { const a = first + i * (cols + 1) + j, b = a + cols + 1; tri.push(a, a + 1, b, a + 1, b + 1, b); } } }
+  const leaf = gl.createVertexArray(); gl.bindVertexArray(leaf); buf(gl.ARRAY_BUFFER, new Float32Array(mesh)); attr(prog.leaf.p, 'q', 3, 3, 0); buf(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(tri));
+  const leafData = buf(gl.ARRAY_BUFFER); ['at', 'dir', 'up', 'ca', 'cb'].forEach((x, i) => attr(prog.leaf.p, x, 3, 19, i * 3, true)); attr(prog.leaf.p, 'm', 4, 19, 15, true);
+  const disc = [], fan = []; for (let i = 0; i <= 30; i++) for (let j = 0; j < 72; j++) { const d = 2.7 * (i / 30) ** 1.4, a = j / 72 * Math.PI * 2; disc.push(Math.cos(a) * d, Math.sin(a) * d); if (i < 30) { const p = i * 72 + j, q = i * 72 + (j + 1) % 72; fan.push(p, q, p + 72, q, q + 72, p + 72); } }
+  const land = gl.createVertexArray(); gl.bindVertexArray(land); buf(gl.ARRAY_BUFFER, new Float32Array(disc)); attr(prog.land.p, 'q', 2, 2, 0); buf(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(fan));
+  let g = 7; const any = () => (g = (g * 16807) % 2147483647) / 2147483647, blades = []; for (let i = 0; i < 34000; i++) { const d = .12 + 2 * any() ** .75, a = any() * 6.2832, x = Math.cos(a) * d, z = Math.sin(a) * d, lush = .5 + .25 * Math.sin(x * 4.1 + z * 2.3) + .25 * Math.sin(z * 5.3 - x * 3.1 + 2); if (any() > .3 + .7 * lush) continue; blades.push(x, hill(x, z), z, (.022 + .075 * any() ** 2.4) * (.6 + .7 * lush), any() * 6.2832, any() * 3.1416); }
+  const grass = gl.createVertexArray(); gl.bindVertexArray(grass); buf(gl.ARRAY_BUFFER, new Float32Array(blades)); attr(prog.grass.p, 'at', 3, 6, 0, true); attr(prog.grass.p, 'k', 3, 6, 3, true);
+  const dusk = gl.createTexture(), shade = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dusk); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 2048, 2048);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, shade); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dusk, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  Object.assign(tree, { shade, land, fan: fan.length, grass, blades: blades.length / 6, gl, prog, wood, leaf, leafData, none: gl.createVertexArray(), count: grown.idx.length, tri: tri.length, sites: grown.sites, tips: grown.tips, mids: grown.mids });
+  $('months').innerHTML = grown.tips.map((_, i) => `<button data-month="${i}" tabindex="-1">${new Date(2024, i, 1).toLocaleDateString(undefined, { month: 'long' })}</button>`).join('');
+}
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const LIGHT = { joyful: 1, grateful: .92, hopeful: .85, calm: .75, reflective: .55, tired: .28, sad: .15, anxious: .18, angry: .2 }; // how much light a feeling lends; your own categories lend none either way
+// the last month's feelings, leaning on the middle when there are few of them
+function treeLight(list = entries, now = Date.now()) {
+  const felt = list.filter((e) => e.mood in LIGHT), recent = felt.filter((e) => now - e.created < 30 * 864e5), use = recent.length >= 3 ? recent : felt.slice(0, 10), n = {};
+  for (const e of use) n[e.mood] = (n[e.mood] || 0) + 1;
+  return { life: Math.max(0, Math.min(1, ((use.reduce((s, e) => s + LIGHT[e.mood], 0) + 2 * .6) / (use.length + 2) - .2) / .65)), lean: Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 2), recent: recent.length >= 3 };
+}
+function castShade() { // the lamp stays where it is and the tree turns under it, so the side you see is always the lit one
+  const { gl, prog, cam } = tree, c = Math.cos(cam.yaw), n = Math.sin(cam.yaw), z = tree.key = [-.5 * c + .4824 * n, .7192, .5 * n + .4824 * c], x = V3.unit(V3.cross([0, 1, 0], z)), y = V3.cross(z, x), mid = [0, 1.2, 0], R = 2.5; tree.litFor = cam.yaw;
+  tree.sun = new Float32Array([x[0] / R, y[0] / R, -z[0] / R, 0, x[1] / R, y[1] / R, -z[1] / R, 0, x[2] / R, y[2] / R, -z[2] / R, 0, -V3.dot(x, mid) / R, -V3.dot(y, mid) / R, V3.dot(z, mid) / R, 1]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, tree.shade); gl.viewport(0, 0, 2048, 2048); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+  for (const [name, vao, n, each] of [['woodDark', tree.wood, tree.count], ['leafDark', tree.leaf, tree.tri, tree.leaves.length]]) {
+    const { p, at } = prog[name]; gl.useProgram(p); gl.uniformMatrix4fv(at.vp, false, tree.sun); for (const [k, v] of Object.entries({ t: 0, px: 1e6, hot: -1, month: -1, life: 1 })) if (at[k]) gl.uniform1f(at[k], v);
+    gl.bindVertexArray(vao); each === undefined ? gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0) : gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0, each);
+  }
+  gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+function hangLeaves() { // every page is a ribbon tied to a twig; it keeps its place: its month picks the branch, its id picks the twig
+  const { gl, sites } = tree, taken = {}, pages = entries.filter((e) => e.id).sort((a, b) => a.created - b.created), size = .20 + .125 * Math.exp(-pages.length / 90), data = [], hung = [], css = getComputedStyle(document.documentElement), plain = ['--plain', '--plain-2'].map((x) => css.getPropertyValue(x).trim());
+  tree.leaves = pages.map((e, i) => {
+    const month = new Date(e.created).getMonth(), spots = sites[month]; let h = 7; for (const c of e.id) h = Math.imul(h, 31) + c.charCodeAt(0) >>> 0;
+    h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); h = (h ^ h >>> 15) >>> 0; // scatter, so neighbours don't share a twig
+    const seed = h; let k = h % spots.length, turn = 0; // a twig with some room around it; older pages choose first, so they stay put
+    for (let n = 0, room = .3; n < 60 && hung.some((p) => Math.hypot(...V3.add(p, spots[k].at, -1)) < room); n++, room *= .97) k = (k + 37) % spots.length; hung.push(spots[k].at); 
+    while (taken[month + ':' + k + ':' + turn]) { k = (k + 37) % spots.length; if (k === h % spots.length) turn++; } taken[month + ':' + k + ':' + turn] = 1;
+    const s = spots[k], at = V3.add(s.at, s.dir, ((seed >>> 3) % 97 / 97 - .5) * .05 * Math.min(turn, 1)), [a, b] = (MOOD[e.mood] || plain).map(rgb), long = size * (.88 + (seed >>> 8) % 25 / 100);
+    data.push(...at, ...s.dir, ...s.up, ...a, ...b, long, s.r, seed % 628 / 100 + month * 10, i);
+    return { e, month, at: V3.add(at, [0, -long * .5, 0]) };
+  });
+  gl.bindBuffer(gl.ARRAY_BUFFER, tree.leafData); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); tree.litFor = null; // the shadows need drawing again
+}
+async function openTree() {
+  if (!tree.gl) { const grown = await growTree(); if (!tree.gl) { plantTree(grown); $('tree').classList.add('grown'); } if (mode !== 'look') return; }
+  if (!tree.gl) { $('treeSays').textContent = "This Mac can't draw the tree."; return; }
+  hangLeaves(); point(-1);
+  const n = tree.leaves.length, { life, lean, recent } = treeLight(), names = lean.map((m) => FEEL[m].toLowerCase()).join(' and ');
+  tree.life = life;
+  $('treeSays').textContent = !n ? 'Bare for now. Each page you write is tied on as a ribbon.' : `${n} ${n === 1 ? 'ribbon' : 'ribbons'} so far. ` + (!names ? 'Each page you write is a ribbon. Its month is its branch.' :
+    `${recent ? 'The last month' : 'Your latest pages'} leaned ${names}, so the tree is ${life > .64 ? 'bright' : life > .36 ? 'clear and still' : 'a little faded'}.`);
+  for (const b of $('months').children) b.hidden = !tree.leaves.some((l) => l.month === +b.dataset.month);
+  if (!tree.goal) { const m = n ? tree.leaves[n - 1].month : 0; tree.goal = { ...WHOLE, yaw: face(m) + .45 }; Object.assign(tree.cam, { yaw: tree.goal.yaw - .7, zoom: calm.matches ? 1 : 1.25 }); } // your newest leaves start in front
+  runTree();
+}
+const runTree = () => { if (!tree.raf) tree.raf = requestAnimationFrame(drawTree); };
+const face = (month) => Math.PI / 2 - month / 12 * Math.PI * 2; // the yaw that looks straight at a month's branch
+function lens() { // where the camera is, and everything it needs
+  const c = tree.cam, el = $('grove'), aspect = el.clientWidth / el.clientHeight || 1, T = Math.tan(FOV / 2), d = Math.max(5.15 / 2 / T, 4.5 / 2 / T / aspect) * c.zoom, { cross, unit, dot } = V3;
+  const back = [Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch)], at = [c.x, c.y, c.z], eye = V3.add(at, back, d), right = unit(cross([0, 1, 0], back)), up = cross(back, right);
+  const f = 1 / T, near = .05, fr = 60, A = (fr + near) / (near - fr), B = 2 * fr * near / (near - fr), rows = [right, up, back].map((r) => [...r, -dot(r, eye)]), vp = [];
+  for (let i = 0; i < 4; i++) vp.push(rows[0][i] * f / aspect, rows[1][i] * f, rows[2][i] * A + (i === 3 ? B : 0), -rows[2][i]);
+  const see = (p) => { const [x, y, z] = rows.map((r) => dot(r, p) + r[3]); return { x: (x * f / aspect / -z * .5 + .5) * el.clientWidth, y: (.5 - y * f / -z * .5) * el.clientHeight, z: -z, px: f / -z * .5 * el.clientHeight }; };
+  return { vp: new Float32Array(vp), eye, d, right, up, see, T, aspect };
+}
+function drawTree(now) {
+  tree.raf = 0; const { gl, prog, cam, goal } = tree; if (!gl || mode !== 'look' || !tree.seen) return; // rests while scrolled away
+  const dt = Math.min(.05, (now - tree.last) / 1000 || 0), still = calm.matches; tree.last = now;
+  if (!still) { tree.t += dt; if (now - tree.touched > 2600 && !tree.glide && !leafUp && tree.hot < 0 && goal.zoom > .7) goal.yaw += dt * .07; }
+  if (tree.glide) { const g = tree.glide, u = Math.min(1, (now - g.start) / g.ms), s = Math.max(0, u * u * u * (u * (u * 6 - 15) + 10)); for (const k in goal) cam[k] = k === 'zoom' ? g.from.zoom * (goal.zoom / g.from.zoom) ** s : g.from[k] + (goal[k] - g.from[k]) * s; if (u >= 1) tree.glide = null; }
+  else for (const k in goal) cam[k] += (goal[k] - cam[k]) * (still ? 1 : 1 - Math.exp(-dt * (k === 'yaw' || k === 'pitch' ? 6 : 3.2))); // turning keeps up with your hand, zooming floats
+  tree.lifeNow += (tree.life - tree.lifeNow) * (still ? 1 : 1 - Math.exp(-dt * 1.2));
+  const el = $('grove'), w0 = el.clientWidth, h0 = el.clientHeight, dpr = Math.min(devicePixelRatio, 2, Math.sqrt(2.1e6 / (w0 * h0 || 1))), w = Math.max(8, Math.round(w0 * dpr)), h = Math.max(8, Math.round(h0 * dpr));
+  if (el.width !== w || el.height !== h) { el.width = w; el.height = h; frames(w, h); }
+  const L = lens(), day = document.documentElement.dataset.theme === 'light' ? 1 : 0, use = (name, extra = {}) => {
+    const { p, at } = prog[name]; gl.useProgram(p); gl.uniformMatrix4fv(at.vp, false, L.vp); gl.uniform3f(at.eye, ...L.eye); if (at.dusk) { gl.uniform1i(at.dusk, 2); gl.uniformMatrix4fv(at.sun, false, tree.sun); if (at.KEY) gl.uniform3f(at.KEY, ...tree.key); }
+    for (const [k, v] of Object.entries({ t: tree.t, life: tree.lifeNow, day, far: L.d, px: h / 2 / L.T, month: tree.month, hot: tree.hot, ...extra })) if (at[k]) gl.uniform1f(at[k], v);
+    return at; };
+  if (tree.litFor === null || Math.abs(tree.litFor - cam.yaw) > .01) castShade();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, tree.soft); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  use('land'); gl.bindVertexArray(tree.land); gl.drawElements(gl.TRIANGLES, tree.fan, gl.UNSIGNED_INT, 0); // the ground hides where the roots go in
+  use('wood'); gl.bindVertexArray(tree.wood); gl.drawElements(gl.TRIANGLES, tree.count, gl.UNSIGNED_INT, 0); gl.depthMask(false);
+  if (!day) { // by night the finished tree is let through as one layer, before the ribbons, so its branches never show through each other
+    use('blur', { cut: 0 }); gl.bindVertexArray(tree.none); gl.disable(gl.DEPTH_TEST); gl.blendColor(0, 0, 0, .55); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST);
+  }
+  use('grass'); gl.bindVertexArray(tree.grass); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 8, tree.blades);
+  use('leaf'); gl.depthMask(true); gl.bindVertexArray(tree.leaf); gl.drawElementsInstanced(gl.TRIANGLES, tree.tri, gl.UNSIGNED_INT, 0, tree.leaves.length); gl.depthMask(false);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, tree.soft); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, tree.sharp.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(tree.none); gl.activeTexture(gl.TEXTURE0);
+  const [a, b] = tree.glow, pass = (from, to, x, y, cut) => { const at = use('blur', { cut }); gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.viewport(0, 0, to.w, to.h); gl.bindTexture(gl.TEXTURE_2D, from.tex); gl.uniform1i(at.img, 0); gl.uniform2f(at.by, x / to.w, y / to.h); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  pass(tree.sharp, a, 1, 0, 1); pass(a, b, 0, 1, 0); pass(b, a, 2.4, 0, 0); pass(a, b, 0, 2.4, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); const at = use('show', { power: day ? .0 : .10 + .22 * tree.lifeNow });
+  gl.uniform1i(at.img, 0); gl.uniform1i(at.glow, 1); gl.bindTexture(gl.TEXTURE_2D, tree.sharp.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
+  for (const el of $('months').children) if (!el.hidden) { const i = +el.dataset.month, s = L.see(tree.tips[i]); el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -50%)`; const away = (s.z - L.d) / 1.6; el.style.opacity = tree.month === i ? 1 : tree.month >= 0 ? 0 : Math.max(0, Math.min(.95, .1 - away * 1.5)); el.style.pointerEvents = +el.style.opacity > .3 ? '' : 'none'; } // only the branches on this side are named
+  if (tree.hot >= 0) { const s = L.see(tree.leaves[tree.hot].at), tag = $('leafTag'), wide = tag.offsetWidth / 2 + 12, gap = Math.max(20, s.px * .11); tag.style.transform = `translate(${Math.max(wide, Math.min(w0 - wide, s.x))}px, ${s.y - gap < tag.offsetHeight + 12 ? s.y + gap + tag.offsetHeight : s.y - gap}px) translate(-50%, -100%)`; }
+  const close = goal.zoom < .8 || tree.month >= 0; $('treeWhole').hidden = !close; $('tree').classList.toggle('close', close);
+  if (!still || Object.keys(goal).some((k) => Math.abs(goal[k] - cam[k]) > 1e-3)) runTree();
+}
+function frames(w, h) { // a smooth-edged picture, a plain copy of it, and two small ones for the glow
+  const { gl } = tree; for (const x of tree.old || []) x();
+  const target = (w, h) => { const tex = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return { tex, f, w, h }; };
+  const soft = gl.createFramebuffer(), rb = [gl.RGBA8, gl.DEPTH_COMPONENT24].map((fmt) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), fmt, w, h); return r; });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, soft); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb[0]); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb[1]);
+  const sharp = target(w, h), glow = [0, 1].map(() => target(w >> 2, h >> 2));
+  Object.assign(tree, { soft, sharp, glow, old: [() => { rb.forEach((r) => gl.deleteRenderbuffer(r)); gl.deleteFramebuffer(soft); for (const x of [sharp, ...glow]) { gl.deleteTexture(x.tex); gl.deleteFramebuffer(x.f); } }] });
+}
+function point(i) { // the leaf under your hand
+  if (i === tree.hot && i >= 0) return; tree.hot = i; const tag = $('leafTag'), l = tree.leaves[i]; tag.classList.toggle('on', !!l); $('grove').style.cursor = l ? 'pointer' : '';
+  if (l) tag.innerHTML = `<time>${new Date(l.e.created).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time><strong>${mark(l.e.mood)}${esc(l.e.title)}</strong>`;
+  runTree();
+}
+function leafAt(x, y) { const L = lens(); let best = -1, near = 1e9; tree.leaves.forEach((l, i) => { const s = L.see(l.at), d = Math.hypot(s.x - x, s.y - y); if (s.z > .05 && d < Math.max(14, s.px * .08) && d + s.z * 3 < near) { near = d + s.z * 3; best = i; } }); return best; }
+const touchTree = () => { tree.glide = null; tree.touched = performance.now(); runTree(); };
+function zoomTree(by, x, y) { // towards whatever is under the pointer
+  const g = tree.goal, z = Math.max(.16, Math.min(1.25, g.zoom * by)), k = z / g.zoom; if (tree.month >= 0 && by > 1) tree.month = -1;
+  if (k < 1 && x !== undefined) { const L = lens(), el = $('grove'), far = L.d / tree.cam.zoom * g.zoom * L.T * (1 - k), u = (x / el.clientWidth * 2 - 1) * L.aspect * far, v = (1 - y / el.clientHeight * 2) * far; ['x', 'y', 'z'].forEach((c, i) => { g[c] += L.right[i] * u + L.up[i] * v; }); }
+  if (k > 1) { const home = Math.min(1, (z - g.zoom) / Math.max(.02, 1 - g.zoom)); if (g.zoom < 1) for (const c of ['x', 'y', 'z']) g[c] += (WHOLE[c] - g[c]) * home; }
+  g.x = Math.max(-2, Math.min(2, g.x)); g.y = Math.max(.2, Math.min(3, g.y)); g.z = Math.max(-2, Math.min(2, g.z)); g.zoom = z; touchTree();
+}
+function wholeTree() { tree.month = -1; glide(WHOLE, 2200); }
+function nearest(yaw) { const g = tree.goal.yaw; return g + Math.atan2(Math.sin(yaw - g), Math.cos(yaw - g)); } // turn the short way round
+// the camera's slow glides: it eases off, travels and settles, rather than jumping
+function glide(to, ms) { Object.assign(tree.goal, to); touchTree(); tree.glide = calm.matches ? null : { from: { ...tree.cam }, start: performance.now(), ms }; }
+let leafUp = null; // the page whose leaf is open, and where the camera was
+function openLeaf(i) {
+  const l = tree.leaves[i], e = l && entries.find((x) => x.id === l.e.id); if (!e || leafUp) return;
+  const back = { ...tree.goal }, zoom = Math.min(tree.goal.zoom, .4), L = lens();
+  point(i); $('leafTag').classList.remove('on'); // the leaf stays lit while its words are up
+  const turn = nearest(Math.atan2(l.at[0], l.at[2])) - tree.goal.yaw, yaw = tree.goal.yaw + Math.max(-.9, Math.min(.9, turn)); // come round to the leaf's side of the tree
+  const aside = $('grove').clientWidth > 860 ? L.d / tree.cam.zoom * zoom * L.T * L.aspect * .46 : 0, [x, y, z] = V3.add(l.at, [Math.cos(yaw), 0, -Math.sin(yaw)], aside); // the leaf on the left, its words on the right
+  leafUp = { e, back }; glide({ x, y, z, zoom, yaw, pitch: .12 }, 3000); showLeafBox(e);
+}
+async function showLeafBox(e) {
+  const body = e.body.trim(), opening = body.length > 160 ? body.slice(0, 160).replace(/\s+\S*$/, '') + '…' : body, sage = body && provider !== 'off', mine = leafUp;
+  const say = (text, from = '') => { $('leafGist').classList.remove('sage-wait'); $('leafGist').innerHTML = text.split(/\s+/).map((w, i) => `<span style="animation-delay:${i * 55}ms">${esc(w)}</span>`).join(' '); $('leafFrom').textContent = from; $('leafFrom').hidden = !from; };
+  const asked = sage && api('/' + e.id + '/gist', { method: 'POST', body: JSON.stringify({ provider }) }).catch(() => null); // asked for on the way there
+  await new Promise((done) => setTimeout(done, calm.matches ? 0 : 1900)); // the slip comes up as the camera settles
+  if (mode !== 'look') { Object.assign(tree.goal, mine.back); tree.glide = leafUp = null; return; } // you went elsewhere on the way
+  $('leafWhen').innerHTML = `${mark(e.mood)}<span>${esc(e.title)} · ${new Date(e.created).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>`;
+  if (!body) say('No words on this page yet.'); else if (!sage) say(opening); else { $('leafGist').textContent = 'You wrote about…'; $('leafGist').classList.add('sage-wait'); $('leafFrom').hidden = true; }
+  $('leafBox').showModal(); $('leafYes').focus();
+  if (!sage) return;
+  const r = await asked; if (leafUp !== mine) return; // closed, or another leaf by now
+  if (r?.gist) say(r.gist); else say(opening, "The opening lines. Sage couldn't put this one into words just now.");
+}
+$('leafBox').addEventListener('close', () => { point(-1); if (leafUp && mode === 'look') glide(leafUp.back, 2400); else if (leafUp) Object.assign(tree.goal, leafUp.back); leafUp = null; });
+$('leafBox').addEventListener('click', (ev) => { if (ev.target === $('leafBox')) $('leafBox').close(); });
+$('leafNo').addEventListener('click', () => $('leafBox').close());
+$('leafYes').addEventListener('click', () => { const e = leafUp && entries.find((x) => x.id === leafUp.e.id); $('leafBox').close(); if (e) { fromLook = true; lookY = $('look').scrollTop; open(e); } });
+{
+  const el = $('grove'); let held = null, moved = 0, pinch = 1;
+  const xy = (ev) => { const b = el.getBoundingClientRect(); return [ev.clientX - b.x, ev.clientY - b.y]; };
+  el.addEventListener('pointerdown', (ev) => { if (!tree.gl || ev.button) return; held = [ev.clientX, ev.clientY]; moved = 0; el.setPointerCapture(ev.pointerId); });
+  el.addEventListener('pointermove', (ev) => {
+    if (!tree.gl) return; if (!held) return point(leafAt(...xy(ev)));
+    const dx = ev.clientX - held[0], dy = ev.clientY - held[1]; held = [ev.clientX, ev.clientY]; moved += Math.abs(dx) + Math.abs(dy); if (moved < 5) return;
+    point(-1); tree.goal.yaw -= dx * .0065; tree.goal.pitch = Math.max(.03, Math.min(1.25, tree.goal.pitch + dy * .005)); touchTree();
+  });
+  el.addEventListener('pointerup', (ev) => { if (!held) return; held = null; if (moved < 5) { const i = leafAt(...xy(ev)); if (i >= 0) openLeaf(i); } });
+  el.addEventListener('pointercancel', () => { held = null; }); el.addEventListener('pointerleave', () => { if (!held && !leafUp) point(-1); });
+  el.addEventListener('dblclick', (ev) => { if (leafAt(...xy(ev)) < 0) wholeTree(); });
+  el.addEventListener('wheel', (ev) => { const across = Math.abs(ev.deltaX) > Math.abs(ev.deltaY); if (!ev.ctrlKey && !across) return; ev.preventDefault(); if (!tree.gl) return; if (!ev.ctrlKey) { tree.goal.yaw += ev.deltaX * .004; return touchTree(); } zoomTree(Math.exp(ev.deltaY * .012), ...xy(ev)); }, { passive: false });
+  el.addEventListener('gesturestart', (ev) => { ev.preventDefault(); pinch = 1; }); el.addEventListener('gesturechange', (ev) => { ev.preventDefault(); if (tree.gl) zoomTree(pinch / ev.scale, ...xy(ev)); pinch = ev.scale; }); // pinching in the Mac app
+  el.addEventListener('keydown', (ev) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key], n = tree.leaves.length; if (!tree.gl) return;
+    if (step && n) { ev.preventDefault(); const i = tree.hot < 0 ? (step > 0 ? 0 : n - 1) : (tree.hot + step + n) % n; point(i); const a = tree.leaves[i].at; tree.goal.yaw = nearest(Math.atan2(a[0], a[2])); touchTree(); }
+    if (ev.key === 'Enter' && tree.hot >= 0) openLeaf(tree.hot);
+    if (ev.key === '+' || ev.key === '=') zoomTree(.8); if (ev.key === '-') zoomTree(1.25);
+  });
+  $('months').addEventListener('click', (ev) => { const b = ev.target.closest('[data-month]'); if (!b) return; const m = +b.dataset.month; if (tree.month === m) return wholeTree(); tree.month = m; const [x, y, z] = tree.mids[m]; glide({ yaw: nearest(face(m)), pitch: .16, zoom: .5, x, y, z }, 2400); });
+  $('treeWhole').addEventListener('click', wholeTree);
+  new IntersectionObserver(([x]) => { tree.seen = x.isIntersecting; if (tree.seen) runTree(); }).observe($('tree'));
+}
+/* ---------- looking back: a month of ribbons and one page to reread; nothing here needs Sage ---------- */
+let lookAt = null, lookMood = ''; // first day of the month shown, and the feeling picked in its legend
+const monthOf = (t, step = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth() + step, 1); };
+const dayKey = (t) => new Date(t).toDateString();
+function weekStart() { try { const l = new Intl.Locale(navigator.language); return (l.getWeekInfo?.() || l.weekInfo).firstDay % 7; } catch { return 1; } }
+// a page from this day in an earlier year, else a month ago today, else a different older one each day
+function reread(now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const old = entries.filter((e) => e.body.trim() && dayKey(e.created) !== dayKey(now));
+  const same = old.find((e) => { const c = new Date(e.created); return c.getMonth() === m && c.getDate() === d && c.getFullYear() < y; });
+  if (same) { const n = y - new Date(same.created).getFullYear(); return { e: same, label: n === 1 ? 'A year ago today' : `${n} years ago today` }; }
+  const last = old.find((e) => { const c = new Date(e.created); return c.getDate() === d && +monthOf(c) === +monthOf(now, -1); });
+  if (last) return { e: last, label: 'A month ago today' };
+  const week = old.filter((e) => now - e.created > 7 * 864e5), from = week.length ? week : old;
+  return from.length ? { e: from[Math.floor(Date.UTC(y, m, d) / 864e5) % from.length], label: 'A page to reread' } : null;
+}
+function renderLook() {
+  const now = new Date(), first = monthOf(Math.min(now, ...entries.map((e) => e.created)));
+  if (!lookAt) lookAt = monthOf(now);
+  const inMonth = entries.filter((e) => +monthOf(e.created) === +lookAt).sort((a, b) => a.created - b.created);
+  const n = inMonth.length;
+  $('lookMonth').innerHTML = `${lookAt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}<span>${n ? `${n} page${n === 1 ? '' : 's'}` : 'Nothing written'}</span>`;
+  $('look').querySelector('[data-step="-1"]').disabled = lookAt <= first;
+  $('look').querySelector('[data-step="1"]').disabled = lookAt >= monthOf(now);
+  const start = weekStart(), lead = (lookAt.getDay() - start + 7) % 7, days = new Date(lookAt.getFullYear(), lookAt.getMonth() + 1, 0).getDate();
+  const dow = Array.from({ length: 7 }, (_, i) => `<div class="dow" aria-hidden="true">${new Date(2023, 0, 1 + start + i).toLocaleDateString(undefined, { weekday: 'short' })}</div>`).join(''); // 1 Jan 2023 was a Sunday
+  $('cal').innerHTML = dow + Array.from({ length: days }, (_, i) => {
+    const day = new Date(lookAt.getFullYear(), lookAt.getMonth(), i + 1), today = dayKey(day) === dayKey(now);
+    const pages = inMonth.filter((e) => dayKey(e.created) === dayKey(day)).map((e) => {
+      const says = esc(`${e.title} · ${FEEL[e.mood] || NONE}`);
+      return `<button data-id="${e.id}" data-m="${esc(moodOf(e))}" title="${says}" aria-label="${i + 1}: ${says}">${mark(e.mood)}</button>`; }).join('');
+    return `<div class="day${today ? ' now' : day > now ? ' later' : ''}"${i ? '' : ` style="grid-column-start:${lead + 1}"`}>${pages}<span>${i + 1}</span></div>`;
+  }).join('');
+  const count = {}; inMonth.forEach((e) => { const m = moodOf(e); count[m] = (count[m] || 0) + 1; });
+  if (!count[lookMood]) lookMood = '';
+  $('lookKey').innerHTML = Object.keys(count).sort((a, b) => count[b] - count[a]).map((m) =>
+    `<button data-key="${esc(m)}" style="${ribbon(m)};--n:${count[m] / Math.max(...Object.values(count))}"><span>${esc(FEEL[m] || NONE)}</span><i></i><small>${count[m]}</small></button>`).join('') || '<p class="sage-none">Nothing written this month.</p>';
+  showMood();
+  renderFinds();
+  const found = reread(now), again = found && (found.label !== 'A page to reread' || !(provider !== 'off' && finds?.moments?.length)) ? found : null; // Sage's slip does the same job
+  $('lookAgain').innerHTML = again ? `<h2>${again.label}</h2><button class="card" data-id="${again.e.id}" style="${ribbonOf(again.e)}"><span class="ribbon"></span>` +
+    `<span class="when">${new Date(again.e.created).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span><strong>${esc(again.e.title)}</strong><p>${esc(again.e.body.trim())}</p></button>` : '';
+}
+/* ---------- what Sage finds looking back: patterns lately, and things you've forgotten ---------- */
+let finds = null, findsBusy = false, findsErr = false, slipAt = 0; // slipAt: which moment is on the slip
+async function openFinds() {
+  finds = await api('/finds').catch(() => null);
+  slipAt = finds?.moments?.length ? Math.floor(Math.random() * finds.moments.length) : 0;
+  if (mode === 'look') renderLook();
+  if (finds?.asked && finds.stale) lookBack(); // you've said yes before, and there is something new
+}
+async function lookBack() {
+  if (findsBusy || provider === 'off') return;
+  findsBusy = true; findsErr = false; renderFinds();
+  try { finds = await api('/finds', { method: 'POST', body: JSON.stringify({ provider }) }); slipAt = 0; } catch { findsErr = true; }
+  findsBusy = false;
+  if (mode === 'look') renderLook();
+}
+function slipNow() {
+  const m = finds.moments[slipAt % finds.moments.length], e = m && entries.find((x) => x.id === m.id);
+  return e && { id: e.id, html: `<strong>${esc(m.text)}</strong><span>${mark(e.mood)}${new Date(e.created).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>` };
+}
+function renderFinds() {
+  const el = $('lookSage'), n = entries.filter((e) => e.body.trim()).length;
+  if (provider === 'off' || !finds || n < 3) { el.innerHTML = ''; return; }
+  if (!finds.asked) {
+    el.innerHTML = `<section class="pats"><h2>Patterns lately</h2><div class="sage-ask"><strong>${findsBusy ? 'Reading back…' : 'Shall Sage look back with you?'}</strong>` +
+      `<p${findsBusy ? ' class="sage-wait"' : ''}>${findsBusy ? 'Sage is going through your pages. This can take a minute.' : findsErr ? "Sage couldn't look just now. Check it's connected in Settings, then try again." :
+        `It looks for patterns in how you've felt, and brings back small moments you may have forgotten. For this, your recent pages and some older ones go to ${NAME[provider]}. After that it looks again when you've written more, once a day at most.`}</p>` +
+      (findsBusy ? '' : `<button class="btn primary" data-lookback>${findsErr ? 'Try again' : 'Let Sage look'}</button>`) + '</div></section>';
+    return;
+  }
+  const SHOWN = 4; // pages named on a pattern
+  const patterns = finds.patterns.map((p) => {
+    const from = entries.filter((e) => p.ids.includes(e.id)); // newest first, as entries are
+    if (!from.length) return '';
+    const colour = (e) => (MOOD[e.mood] || ['var(--plain)'])[0];
+    return `<div class="pattern" style="--from:${colour(from[0])};--to:${colour(from.find((e) => e.mood !== from[0].mood) || from[0])}"><p>${esc(p.text)}</p><ul aria-label="Pages this came from">` +
+      from.slice(0, SHOWN).map((e) => `<li><button data-id="${e.id}" title="${esc(e.title)}">${mark(e.mood)}<b>${esc(e.title)}</b><time>${new Date(e.created).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time></button></li>`).join('') +
+      (from.length > SHOWN ? `<li class="rest">and ${from.length - SHOWN} more</li>` : '') + '</ul></div>';
+  }).join('');
+  const slip = slipNow();
+  el.innerHTML = `<section class="pats"><h2>Patterns lately<button class="btn ghost icon how" data-how aria-label="How this works" title="How this works" aria-expanded="false" aria-controls="howNote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.7"/><path d="M12 11.2v4.9M12 8v.1"/></svg></button><button class="btn ghost" data-lookback${findsBusy ? ' disabled' : ''}>${findsBusy ? '<span class="sage-wait">Reading back…</span>' : 'Look again'}</button></h2>` +
+    `<div class="how-box"><div id="howNote" role="note" hidden><p>Sage reads your pages from the last 30 days together, looking for feelings that keep coming back and what tends to come before them.</p>` +
+    `<p>Each pattern needs at least two of your pages. They're listed beside it, so you can see where it came from. It's a guess from your words, and it can be wrong.</p>` +
+    `<p>Your pages go to ${NAME[provider]} for this. What Sage finds is kept on this Mac.</p></div></div>` +
+    (findsErr ? `<p class="sage-none" role="status">Sage couldn't look just now.</p>` : '') +
+    (patterns ? `<div class="pat-row">${patterns}</div>` : findsErr ? '' : '<p class="sage-none">Nothing clear yet. A few more pages will help.</p>') +
+    `</section><section class="tile forgot"><h2>Things you’ve forgotten${finds.moments.length > 1 ? '<button class="btn ghost icon" data-slip aria-label="Another one" title="Another one"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15"/></svg></button>' : ''}</h2>` +
+    (slip ? `<button class="slip" data-id="${slip.id}">${slip.html}</button>`
+      : '<p class="sage-none">Nothing has had time to be forgotten yet. Small moments from your older pages will turn up here.</p>') + '</section>';
+}
+function showHow(on) { const b = $('lookSage').querySelector('[data-how]'); if (!b) return; $('howNote').hidden = !on; b.setAttribute('aria-expanded', on); }
+const howOpen = () => $('howNote') && !$('howNote').hidden;
+document.addEventListener('pointerdown', (ev) => { if (howOpen() && !ev.target.closest('#howNote, [data-how]')) showHow(false); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && howOpen()) { ev.stopPropagation(); showHow(false); $('lookSage').querySelector('[data-how]').focus(); } }, true); // before Escape means Back
+$('lookSage').addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-how]')) return showHow(!howOpen());
+  if (ev.target.closest('[data-lookback]')) return lookBack();
+  if (ev.target.closest('[data-slip]')) { // only the slip changes: redrawing the section makes the page jump
+    slipAt++;
+    const el = $('lookSage').querySelector('.slip'), slip = slipNow();
+    if (!el || !slip) return renderFinds();
+    el.dataset.id = slip.id; el.innerHTML = slip.html; play(el, 'slide');
+  }
+});
+function showMood() { // the picked feeling stays lit, the rest dims
+  for (const b of $('look').querySelectorAll('[data-m]')) b.classList.toggle('dim', !!lookMood && b.dataset.m !== lookMood);
+  for (const b of $('lookKey').children) b.setAttribute('aria-pressed', b.dataset.key === lookMood);
+}
+$('look').addEventListener('click', (ev) => {
+  const key = ev.target.closest('[data-key]');
+  if (key) { lookMood = lookMood === key.dataset.key ? '' : key.dataset.key; return showMood(); }
+  const step = ev.target.closest('[data-step]'), b = ev.target.closest('[data-id]');
+  if (step) { lookAt = monthOf(lookAt, +step.dataset.step); renderLook(); return play($('cal'), 'fade'); }
+  if (b) { fromLook = true; lookY = $('look').scrollTop; open(entries.find((e) => e.id === b.dataset.id)); }
+});
+function showBinNow() {
+  flush();
+  setMode('bin');
+  document.body.classList.add('all-mode');
+  document.body.classList.remove('index-open');
+  renderBin(); renderIndex();
+  play($('all'), 'fade');
+}
+
+function showAllNow() {
+  fromLook = false;
+  flush(); moodSoon(0);
+  setMode('all');
+  document.body.classList.add('all-mode');
+  document.body.classList.remove('index-open');
+  renderAll(); renderIndex();
+  play($('all'), 'fade');
+}
+
+function setTab(t) {
+  const changed = t !== tab;
+  if (changed) stopListening();
+  tab = t;
+  const j = t === 'journal';
+  $('tab-journal').setAttribute('aria-selected', j); $('tab-reflect').setAttribute('aria-selected', !j);
+  $('journal').hidden = $('journalFoot').hidden = !j;
+  $('focusBtn').hidden = !j;
+  $('reflect').hidden = $('reply').hidden = j;
+  if (!j) renderThread();
+  liftGlow();
+  if (changed) play(j ? $('journal') : $('reflect'), 'fade');
+  movePill();
+}
+
+function openNow(entry) {
+  if (!entry) fromLook = false;
+  play($('journalCol')); play($('reflect')); // the page rises in like the wall's cards
+  stopListening();
+  flush();
+  setMode('page');
+  document.body.classList.remove('all-mode');
+  current = entry || { body: '', title: NEW_TITLE, messages: [], created: Date.now(), fresh: true };
+  tintGlow();
+  tab = 'journal';
+  seen = { e: current, n: current.messages.length };
+  document.body.classList.remove('index-open');
+  renderPage(); renderIndex();
+  writeAt();
+}
+
+/* ---------- saving: automatic after a pause, or right away with Save ---------- */
+function persist(e = current, announce = false) {
+  saving = saving.then(async () => {
+    if (!e.id && !e.body.trim() && e.title === NEW_TITLE) return; // nothing to keep yet
+    const body = e.body, edits = e.edits;
+    const payload = JSON.stringify({ body, title: e.title, places: e.places });
+    const saved = e.id ? await api('/' + e.id, { method: 'PUT', body: payload })
+                       : await api('', { method: 'POST', body: payload });
+    const isNew = !e.id, rewritten = saved.updated !== e.updated; // naming a page is no reason to reread it
+    Object.assign(e, { id: saved.id, updated: saved.updated, kept: edits }); // keep the name as typed, even mid-save
+    if (isNew) entries.unshift(e);
+    if (e === current) {
+      renderMeta(); $('del').hidden = false;
+      if (announce) { $('meta').classList.add('just-saved'); setTimeout(() => $('meta').classList.remove('just-saved'), 1600); }
+    }
+    renderIndex(); if (rewritten) moodSoon(e === current && mode === 'page' ? 8000 : 0);
+  }).catch((err) => { $('meta').textContent = `Not saved: ${err.message}`; });
+  return saving;
+}
+function flush(announce = false) { if (saveTimer || announce) { clearTimeout(saveTimer); saveTimer = null; persist(current, announce); } return saving; }
+
+/* ---------- reflection ---------- */
+async function reflect(text) {
+  if (busy) return;
+  if (provider === 'off') return renderThread('<div class="msg err rise">Sage is off, so your page stays on this Mac. You can turn Sage on in Settings.</div>');
+  busy = true; $('sendBtn').disabled = true;
+  const e = current;
+  await flush();
+  if (text) e.messages.push({ role: 'user', text });
+  renderThread(`<div class="msg wait rise">Sage is ${text ? 'reading your reply' : 'reading your page'}…</div>`);
+  try {
+    Object.assign(e, await api(`/${e.id}/reflect`, { method: 'POST', body: JSON.stringify({ text, provider, tone: settings.tone, length: settings.length, memory: settings.memory === 'on' }) }));
+    if (e === current && tab === 'reflect') renderThread();
+  } catch (err) {
+    if (err.data?.messages) e.messages = err.data.messages; // what you wrote is kept
+    if (e === current && tab === 'reflect') renderThread(`<div class="msg err rise">Sage couldn't reply just now. ${status[provider] ? 'Try again in a moment.' : LOGIN[provider]}<br><small>${esc(err.message)}</small></div>`);
+  }
+  busy = false; $('sendBtn').disabled = false;
+  renderIndex();
+  if (e === current && tab === 'reflect') $('replyText').focus();
+}
+
+/* ---------- speech to text (browser's built-in recognition; Chrome, Edge, Safari) ---------- */
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopListening() { if (rec) rec.stop(); }
+function listen(btn) {
+  if (rec) { const same = rec.btn === btn; stopListening(); if (same) return; }
+  const t = $(btn.dataset.for);
+  const base = t.value && !/\s$/.test(t.value) ? t.value + ' ' : t.value;
+  rec = new Speech();
+  rec.btn = btn;
+  rec.continuous = true; rec.interimResults = true; rec.lang = settings.lang || navigator.language || 'en-US';
+  rec.onresult = (ev) => {
+    t.value = base + [...ev.results].map((r) => r[0].transcript).join('').trimStart();
+    t.dispatchEvent(new Event('input')); // autosave / autosize as if typed
+  };
+  rec.onerror = (ev) => { if (ev.error === 'not-allowed') btn.title = 'Microphone access is blocked for this page'; };
+  rec.onend = () => { btn.classList.remove('rec'); btn.setAttribute('aria-pressed', 'false'); if (rec && rec.btn === btn) rec = null; };
+  btn.classList.add('rec'); btn.setAttribute('aria-pressed', 'true');
+  rec.start();
+  t === $('body') ? writeAt(current.body.length) : t.focus();
+}
+if (Speech) document.querySelectorAll('.mic').forEach((b) => { b.hidden = false; b.addEventListener('click', () => listen(b)); });
+
+function autosize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+/* ---------- AI provider ---------- */
+function renderProvider() {
+  const off = provider === 'off';
+  document.body.classList.toggle('sage-off', off);
+  $('replyText').disabled = off; $('replyText').placeholder = off ? 'Sage is off' : 'Write back…';
+  $('dot').hidden = off || !!status[provider];
+  for (const p of ['claude', 'codex']) $('dot-' + p).className = 'dot' + (status[p] ? ' on' : '');
+  const cmd = { claude: 'claude auth login', codex: 'codex login' }[provider];
+  $('connect').hidden = off || !!status[provider];
+  $('loginCmd').textContent = cmd || ''; $('copyLogin').dataset.copy = cmd || '';
+  document.querySelector(`input[name=provider][value="${provider}"]`).checked = true;
+}
+
+/* ---------- settings ---------- */
+const media = matchMedia('(prefers-color-scheme: light)');
+function applySettings() {
+  const root = document.documentElement;
+  root.dataset.theme = settings.theme === 'system' ? (media.matches ? 'light' : 'dark') : settings.theme;
+  root.dataset.size = settings.size;
+  // in the Mac app, tint the window's title bar to match
+  window.webkit?.messageHandlers?.chrome?.postMessage(getComputedStyle(root).getPropertyValue('--base').trim());
+  for (const k of ['theme', 'size', 'tone', 'length', 'memory']) {
+    const r = document.querySelector(`input[name=${k}][value="${settings[k]}"]`); if (r) r.checked = true;
+  }
+  $('langSel').value = settings.lang;
+  movePill();
+}
+media.addEventListener('change', () => settings.theme === 'system' && applySettings());
+async function refreshStatus() { status = await api('/status').catch(() => ({})); renderProvider(); }
+
+/* ---------- events ---------- */
+$('new').addEventListener('click', () => open(null));
+$('lookBtn').addEventListener('click', () => { if (mode !== 'look') flush().then(() => { lookAt = null; lookMood = ''; showLeaf('look'); }); });
+$('allBtn').addEventListener('click', () => { if (mode !== 'all') showAll(); });
+$('allBody').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-restore], [data-forever]');
+  if (b) {
+    const e = bin.find((x) => x.id === (b.dataset.restore || b.dataset.forever));
+    if (!e) return;
+    if (b.dataset.forever) {
+      if (!confirm(`Delete “${e.title}” for good? This can't be undone.`)) return;
+      await api('/' + e.id, { method: 'DELETE' });
+    } else {
+      delete (await api('/' + e.id, { method: 'PATCH', body: JSON.stringify({ deleted: false }) })).deleted;
+      delete e.deleted;
+      entries = [...entries, e].sort((a, b) => b.created - a.created);
+    }
+    bin = bin.filter((x) => x !== e);
+    return (renderBin(), renderIndex());
+  }
+  const mo = ev.target.closest('.more'); if (mo) return openMenu(mo);
+  const mb = ev.target.closest('.month');
+  if (mb) {
+    const g = mb.parentElement, name = mb.dataset.month, shut = !g.classList.contains('shut');
+    g.classList.toggle('shut', shut); mb.setAttribute('aria-expanded', !shut); // toggled in place so the height animates
+    shut === !openFirst(name) ? folds.delete(name) : folds.set(name, !shut);
+    return;
+  }
+  if (ev.target.closest('[data-new]')) return open(null);
+  const c = ev.target.closest('[data-id]'); if (c) open(entries.find((x) => x.id === c.dataset.id));
+});
+$('binBtn').addEventListener('click', () => { if (mode !== 'bin') showBin(); });
+$('viewSeg').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b || b.dataset.view === view) return;
+  view = b.dataset.view;
+  try { localStorage.setItem('view', view); } catch {}
+  renderAll(true, false); // pages rise in again; New entry stays put
+});
+$('q').addEventListener('input', () => renderAll(false));
+$('filters').addEventListener('click', (ev) => {
+  const c = ev.target.closest('.chip'); if (!c) return;
+  const { mood } = c.dataset;
+  if (!mood && !pick.mood) return;
+  pick.mood = pick.mood === mood ? '' : mood; // press again to clear
+  renderAll(true, false);
+  $('filters').querySelector(`[data-mood="${mood}"]`)?.focus({ preventScroll: true });
+});
+
+$('homeLogo').addEventListener('click', () => { if (mode !== 'all') showAll(); });
+$('backBtn').addEventListener('click', () => flush().then(goBack));
+$('picBtn').addEventListener('click', () => $('picFile').click());
+$('picFile').addEventListener('change', () => { addPics($('picFile').files); $('picFile').value = ''; });
+$('body').addEventListener('paste', (ev) => { const f = [...(ev.clipboardData?.files || [])]; if (f.length) { ev.preventDefault(); addPics(f); } });
+$('journalCol').addEventListener('dragover', (ev) => { if ([...ev.dataTransfer.types].includes('Files')) { ev.preventDefault(); $('journalCol').classList.add('dropping'); } });
+$('journalCol').addEventListener('dragleave', (ev) => { if (!$('journalCol').contains(ev.relatedTarget)) $('journalCol').classList.remove('dropping'); });
+$('journalCol').addEventListener('drop', (ev) => {
+  $('journalCol').classList.remove('dropping');
+  if (!ev.dataTransfer.files.length) return;
+  ev.preventDefault(); addPics(ev.dataTransfer.files, spotAt(ev.clientX, ev.clientY));
+});
+document.addEventListener('selectionchange', () => { const s = getSelection(); if (s.rangeCount && document.activeElement === $('body') && $('body').contains(s.anchorNode)) lastCaret = s.getRangeAt(0).cloneRange(); });
+
+/* ---------- arranging pictures: drag to move, pull the corner to resize, or use the keyboard ---------- */
+const line = Object.assign(document.createElement('div'), { id: 'dropline', hidden: true }); document.body.append(line);
+$('body').addEventListener('mousedown', (ev) => { if (ev.target.closest('.pic')) ev.preventDefault(); }); // keep the caret where it was
+$('body').addEventListener('pointerdown', (ev) => {
+  const f = ev.target.closest('.pic');
+  if (!f || ev.button || ev.target.closest('[data-drop]')) return;
+  const col = $('body').getBoundingClientRect(), box = f.getBoundingClientRect(), sizing = !!ev.target.closest('.grip'), name = f.dataset.name, scroll = $('journal').scrollTop;
+  const pull = f.classList.contains('right') ? -1 : f.classList.contains('center') ? 2 : 1;
+  let moved = false, spot = null;
+  Object.assign(current, readBody());
+  const move = (e) => {
+    const dx = e.clientX - ev.clientX, dy = e.clientY - ev.clientY;
+    if (!moved && Math.hypot(dx, dy) < 5) return;
+    moved = true;
+    if (sizing) return f.style.setProperty('--w', Math.round(Math.max(15, Math.min(100, (f0 + dx * pull) / col.width * 100))) + '%');
+    const j = $('journal').getBoundingClientRect(); // near an edge the page scrolls along
+    if (e.clientY < j.top + 90) $('journal').scrollTop -= 14; else if (e.clientY > j.bottom - 110) $('journal').scrollTop += 14;
+    f.classList.add('lift'); f.style.translate = `${dx}px ${dy + $('journal').scrollTop - scroll}px`;
+    spot = spotAt(e.clientX, e.clientY);
+    const w = Math.min(f0, col.width);
+    Object.assign(line.style, { top: `${spot.y - 2}px`, width: `${w}px`, left: `${spot.side === 'left' ? col.left : spot.side === 'right' ? col.right - w : col.left + (col.width - w) / 2}px` });
+    line.hidden = false;
+  };
+  const f0 = f.offsetWidth;
+  const done = (e) => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', done); removeEventListener('pointercancel', done); removeEventListener('keydown', cancel, true);
+    line.hidden = true; f.classList.remove('lift'); f.style.translate = '';
+    if (e.type !== 'pointerup') { if (sizing) renderBody(); return; }
+    if (!moved) return sizing ? null : viewPic(name);
+    if (sizing) { Object.assign(current, readBody()); saveSoon(); } else if (spot) placePic(name, spot);
+  };
+  const cancel = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(e); } };
+  addEventListener('pointermove', move); addEventListener('pointerup', done); addEventListener('pointercancel', done); addEventListener('keydown', cancel, true);
+});
+$('body').addEventListener('click', (ev) => { const b = ev.target.closest('[data-drop]'); if (b) removePic(b.closest('.pic').dataset.name); });
+$('body').addEventListener('keydown', (ev) => {
+  const f = ev.target.closest('.pic'); if (!f || ev.target.closest('[data-drop]') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const name = f.dataset.name, k = ev.key;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-', 'Delete', 'Backspace', 'Enter'].includes(k)) return;
+  ev.preventDefault();
+  if (k === 'Enter') return viewPic(name);
+  if (k === 'Delete' || k === 'Backspace') return removePic(name);
+  Object.assign(current, readBody());
+  const p = current.places.find((q) => q.name === name), body = current.body;
+  if ('+=-'.includes(k)) p.w = Math.max(15, Math.min(100, p.w + (k === '-' ? -5 : 5)));
+  const sides = ['left', 'center', 'right'], side = sides[Math.max(0, Math.min(2, sides.indexOf(p.side) + (k === 'ArrowRight') - (k === 'ArrowLeft')))];
+  const at = k === 'ArrowUp' ? body.lastIndexOf('\n', p.at - 2) + 1 : k === 'ArrowDown' ? body.indexOf('\n', p.at) + 1 || body.length : p.at;
+  placePic(name, { at: p.at < 2 && k === 'ArrowUp' ? 0 : at, side });
+  document.querySelector(`.pic[data-name="${name}"]`).focus();
+});
+async function removePic(name) {
+  if (!confirm(`Remove this ${VIDEO.test(name) ? 'video' : 'picture'} from the page?`)) return;
+  const e = current;
+  Object.assign(e, readBody());
+  try { e.images = (await api(`/${e.id}/images?name=${encodeURIComponent(name)}`, { method: 'DELETE' })).images; } catch (err) { $('meta').textContent = `Not removed: ${err.message}`; return; }
+  e.places = e.places.filter((p) => p.name !== name);
+  if (e === current) renderBody();
+}
+function viewPic(name) {
+  $('viewer').innerHTML = VIDEO.test(name) ? `<video src="/img/${name}" controls autoplay playsinline></video>` : `<img src="/img/${name}" alt="">`;
+  $('viewer').showModal();
+}
+$('viewer').addEventListener('click', (ev) => { if (!ev.target.closest('video')) $('viewer').close(); });
+$('viewer').addEventListener('close', () => { $('viewer').innerHTML = ''; }); // stops the video
+$('title').addEventListener('input', () => {
+  current.title = $('title').value.trim() || NEW_TITLE;
+  saveSoon();
+});
+$('title').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); writeAt(); } });
+$('body').addEventListener('input', () => {
+  const read = readBody(), lost = placesOf(current).filter((p) => !read.places.some((q) => q.name === p.name));
+  Object.assign(current, read);
+  if (lost.length || (!read.body && read.places.length)) { // typing over or deleting text never takes a picture with it; only its own Remove does
+    const at = caretOffset();
+    current.places = [...read.places, ...lost.map((p) => ({ ...p, at }))].sort((a, b) => a.at - b.at);
+    renderBody(); writeAt(at);
+  }
+  $('body').classList.toggle('empty', !current.body);
+  saveSoon(1500);
+  renderMeta();
+});
+if (window.webkit?.messageHandlers?.chrome) {
+  document.addEventListener('mousedown', (ev) => {
+    const t = ev.target;
+    if (ev.button === 0 && (t === document.body || t.matches('.rail, .rail .spacer, .bar, .bar .wrap, .spacer, .all-head'))) window.webkit.messageHandlers.chrome.postMessage('drag');
+  });
+}
+$('nudge').addEventListener('click', () => {
+  promptAt = (promptAt + 1) % PROMPTS.length;
+  $('body').dataset.ph = PROMPTS[promptAt];
+  $('body').classList.add('prompted');
+  $('nudge').querySelector('span').textContent = 'Another one';
+  play($('body'), 'fade');
+  writeAt();
+});
+$('saveBtn').addEventListener('click', async () => {
+  const e = current;
+  await flush(true);
+  if (!e.id) return; // save failed; the footer says why
+  showAll(); // back to the wall, where the page now sits first
+});
+document.addEventListener('keydown', (ev) => { if ((ev.metaKey || ev.ctrlKey) && ev.key === 's') { ev.preventDefault(); if (!$('saveBtn').disabled && !$('saveBtn').hidden) $('saveBtn').click(); else flush(true); } });
+$('tab-journal').addEventListener('click', () => { setTab('journal'); writeAt(); });
+$('tab-reflect').addEventListener('click', () => { setTab('reflect'); if (!current.messages.length) reflect(); else $('replyText').focus(); });
+$('reflectBtn').addEventListener('click', () => $('tab-reflect').click());
+$('quote').addEventListener('click', () => $('tab-journal').click());
+$('reply').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const t = $('replyText').value.trim();
+  if (!t || busy) return;
+  $('replyText').value = ''; $('replyText').style.height = '';
+  reflect(t);
+});
+$('replyText').addEventListener('input', () => autosize($('replyText')));
+$('replyText').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $('reply').requestSubmit(); } });
+/* ---------- page options menu ---------- */
+let menuFor = null, menuBtn = null;
+function openMenu(btn) {
+  if (menuBtn === btn) return closeMenu();
+  closeMenu();
+  menuFor = entries.find((x) => x.id === btn.dataset.more); menuBtn = btn;
+  if (!menuFor) return;
+  btn.setAttribute('aria-expanded', 'true');
+  $('menu').querySelector('[data-act=pin] span').textContent = menuFor.pinned ? 'Unpin' : 'Pin to top';
+  $('menu').querySelector('[data-act=mood] small').textContent = FEEL[menuFor.mood] || '';
+  $('menuMain').hidden = false; $('menuSub').hidden = true;
+  $('menu').classList.add('show');
+  placeMenu();
+  $('menuMain').querySelector('button').focus();
+}
+function placeMenu() {
+  const r = menuBtn.getBoundingClientRect(), m = $('menu');
+  m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+  m.style.top = Math.max(8, Math.min(innerHeight - m.offsetHeight - 12, r.bottom + 6)) + 'px';
+}
+// the second step: which category, yours first
+const ownCats = () => found((e) => [/^c:/.test(e.mood) ? e.mood : '']);
+function openSub() {
+  const now = menuFor.mood || '';
+  const row = (v, label, icon = '') => `<button role="menuitemradio" aria-checked="${v === now}" class="${v === now ? 'on' : ''}" data-to="${esc(v)}">${icon}<span class="name">${esc(label)}</span></button>`;
+  $('menuSub').innerHTML = `<button role="menuitem" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span>Category</span></button><hr>` +
+    `<button role="menuitem" data-act="cat" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New category</span></button><hr>` +
+    [...ownCats(), ...Object.keys(FEEL).filter((m) => !/^c:/.test(m))].map((m) => row(m, FEEL[m], mark(m))).join('') + (menuFor.moodSet ? '<hr><button role="menuitem" data-to="">Let Sage decide</button>' : '');
+  $('menuMain').hidden = true; $('menuSub').hidden = false;
+  placeMenu();
+  ($('menuSub').querySelector('.on') || $('menuSub').querySelector('[data-to]')).focus({ preventScroll: true }); // New category stays in view
+  $('menuSub').scrollTop = 0;
+}
+async function setMood(to) {
+  if (await fileUnder(menuFor, /^c:/.test(to) ? { category: { name: to.slice(2), tint: TINTS.indexOf(MOOD[to]) } } : { mood: to || null })) closeMenu();
+}
+async function fileUnder(e, change) {
+  try {
+    const saved = await api('/' + e.id, { method: 'PATCH', body: JSON.stringify(change) });
+    for (const k of ['mood', 'tint', 'moodSet', 'moodFor']) e[k] = saved[k];
+  } catch { return false; }
+  learn(e);
+  if (mode === 'all') renderAll(false);
+  moodSoon();
+  return true;
+}
+// New category: a name and a ribbon colour; the page you opened the menu on is filed under it
+let catFor = null;
+$('tints').innerHTML = TINTS.map(([a, b], i) => `<label title="${TINT_NAMES[i]}"><input type="radio" name="tint" value="${i}" aria-label="${TINT_NAMES[i]}"><i class="mark" style="--a:${a};--b:${b}"></i></label>`).join('');
+function newCategory(e) {
+  catFor = e;
+  $('catForm').reset(); $('catErr').hidden = true; $('catYes').disabled = true;
+  const used = ownCats().map((m) => TINTS.indexOf(MOOD[m])), free = TINTS.findIndex((_, i) => !used.includes(i));
+  $('catForm').elements.tint.value = Math.max(0, free);
+  $('catBox').showModal(); $('catName').focus();
+}
+$('catName').addEventListener('input', () => { $('catYes').disabled = !$('catName').value.trim(); $('catErr').hidden = true; });
+$('catNo').addEventListener('click', () => $('catBox').close());
+$('catBox').addEventListener('click', (ev) => { if (ev.target === $('catBox')) $('catBox').close(); });
+$('catForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const name = $('catName').value.trim(); if (!name || !catFor) return;
+  const had = Object.keys(FEEL).find((m) => !/^c:/.test(m) && FEEL[m].toLowerCase() === name.toLowerCase()); // "Happy" is already there
+  $('catYes').disabled = true;
+  if (await fileUnder(catFor, had ? { mood: had } : { category: { name, tint: +$('catForm').elements.tint.value } })) return $('catBox').close();
+  $('catErr').textContent = "That didn't save. Try again."; $('catErr').hidden = false; $('catYes').disabled = false;
+});
+$('menuSub').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b || !menuFor) return;
+  if (b.dataset.act) return; // New category: the menu's own handler opens it
+  if (b.dataset.to !== undefined) return setMood(b.dataset.to);
+  $('menuSub').hidden = true; $('menuMain').hidden = false; placeMenu();
+  $('menuMain').querySelector('[data-act=mood]').focus();
+});
+function closeMenu() {
+  $('menu').classList.remove('show');
+  if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+  menuFor = menuBtn = null;
+}
+const asText = (e) => {
+  const d = new Date(e.created).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const talk = e.messages.map((m) => `${m.role === 'ai' ? 'Sage' : 'Me'}: ${m.text}`).join('\n\n');
+  return `${e.title}\n${d}, ${clock(e.created)}\n\n${e.body.trim()}\n` + (talk ? `\n— Reflection —\n\n${talk}\n` : '');
+};
+$('menu').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-act]'); const e = menuFor;
+  if (!b || !e) return;
+  const act = b.dataset.act;
+  if (act === 'mood') return openSub();
+  if (act === 'copy') {
+    await navigator.clipboard.writeText(e.body.trim()).catch(() => {});
+    b.querySelector('span').textContent = 'Copied';
+    return setTimeout(() => { b.querySelector('span').textContent = 'Copy text'; closeMenu(); }, 700);
+  }
+  closeMenu();
+  if (act === 'pin') {
+    Object.assign(e, await api('/' + e.id, { method: 'PATCH', body: JSON.stringify({ pinned: !e.pinned }) }));
+    if (mode === 'all') renderAll(false);
+  }
+  if (act === 'cat') newCategory(e);
+  if (act === 'tear') tearOut(e);
+});
+document.addEventListener('pointerdown', (ev) => { if (menuFor && !ev.target.closest('#menu, .more')) closeMenu(); });
+$('all').addEventListener('scroll', closeMenu, { passive: true });
+addEventListener('resize', closeMenu);
+
+// tearing out moves a page to "Torn out", where it can be put back for 30 days
+async function tearOut(e) {
+  if (!e) return;
+  if (e === current) { clearTimeout(saveTimer); saveTimer = null; }
+  await saving;
+  e.deleted = (await api('/' + e.id, { method: 'DELETE' })).deleted || Date.now();
+  entries = entries.filter((x) => x !== e);
+  bin = [e, ...bin];
+  if (e === current) { current = null; showAll(); } else { renderIndex(); if (mode === 'all') renderAll(false); }
+}
+$('del').addEventListener('click', () => current.id ? tearOut(current) : open(null));
+document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (menuFor) { const b = menuBtn; closeMenu(); return b.focus(); } if (document.body.classList.contains('focus')) return setFocus(false); if (document.body.dataset.leaf) return goBack(); document.body.classList.remove('index-open'); });
+/* focus mode: just you and the page */
+let stirTimer;
+function setFocus(on) {
+  if (on && (mode !== 'page' || tab !== 'journal')) { if (mode !== 'page') openNow(current); setTab('journal'); }
+  const b = document.body.classList, h = document.documentElement.classList;
+  if (b.contains('focus') === on || h.contains('focusing') || h.contains('unfocusing')) return;
+  b.remove('stir');
+  const flip = () => { b.toggle('focus', on); if (on) writeAt(); movePill(); };
+  if (!document.startViewTransition || calm.matches) return flip();
+  h.add(on ? 'focusing' : 'unfocusing');
+  document.startViewTransition(flip).finished.finally(() => h.remove('focusing', 'unfocusing'));
+}
+$('focusBtn').addEventListener('click', () => setFocus(true));
+$('exitFocus').addEventListener('click', () => setFocus(false));
+document.addEventListener('keydown', (ev) => { if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'f') { ev.preventDefault(); setFocus(!document.body.classList.contains('focus')); } });
+document.addEventListener('mousemove', () => {
+  if (!document.body.classList.contains('focus')) return;
+  document.body.classList.add('stir'); clearTimeout(stirTimer);
+  stirTimer = setTimeout(() => document.body.classList.remove('stir'), 2200);
+});
+$('body').addEventListener('input', () => { clearTimeout(stirTimer); document.body.classList.remove('stir'); });
+$('who').addEventListener('click', () => { if (mode !== 'settings') showLeaf('settings'); });
+$('toReleases').addEventListener('click', () => showLeaf('releases'));
+$('toPrivacy').addEventListener('click', () => showLeaf('privacy'));
+$('settingsForm').addEventListener('submit', (ev) => ev.preventDefault());
+$('settingsForm').addEventListener('change', (ev) => {
+  const { name, value } = ev.target;
+  if (name === 'provider') {
+    provider = value;
+    try { localStorage.setItem('provider', provider); } catch {}
+    moodSoon(); // Sage may have been off for a while
+    return renderProvider();
+  }
+  settings[name] = value;
+  try { localStorage.setItem('settings', JSON.stringify(settings)); } catch {}
+  applySettings();
+});
+$('settingsForm').addEventListener('click', async (ev) => {
+  const c = ev.target.closest('[data-copy]');
+  if (c) { ev.preventDefault(); await navigator.clipboard.writeText(c.dataset.copy).catch(() => {}); c.textContent = 'Copied'; setTimeout(() => (c.textContent = 'Copy'), 1200); }
+});
+$('recheck').addEventListener('click', async (ev) => {
+  const b = ev.currentTarget; b.textContent = 'Checking…';
+  await refreshStatus();
+  b.textContent = status[provider] ? 'Check again' : 'Still signed out';
+  setTimeout(() => (b.textContent = 'Check again'), 2500);
+});
+
+/* ---------- updates: found on GitHub, downloaded here, swapped in by the Mac app on restart ---------- */
+let up = {};
+function renderUpdate() {
+  const { version, latest, newer, stage, part, error, page, canInstall, releases = [] } = up;
+  const say = { downloading: `Downloading ${Math.floor((part || 0) * 100)}%`, preparing: 'Getting it ready…', ready: `${latest} is ready` }[stage];
+  $('upSay').textContent = error || say || (newer ? `${latest} is out. You have ${version}.` : version ? `You have ${version}${latest ? ', the latest' : ''}.` : '');
+  const btn = (act, label, kind = 'secondary') => `<button type="button" class="btn ${kind}" data-up="${act}">${label}</button>`;
+  $('upAct').innerHTML = stage === 'ready' ? btn('restart', 'Restart to update', 'primary') : say ? '' :
+    !newer ? btn('check', 'Check now') : canInstall ? btn('get', 'Update', 'primary') : `<a class="btn primary" href="${esc(page)}" target="_blank" rel="noopener">Download</a>`;
+  $('relSay').textContent = say || (newer ? `${latest} is out` : version || '');
+  const list = releases.map((n) => `<section class="release"><h2>${esc(n.version)}<small>${n.date ? new Date(n.date + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : ''}${n.version === version ? ' · on this Mac' : ''}</small></h2><ul>${n.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('');
+  if ($('relList').dataset.html !== list) { $('relList').innerHTML = list; $('relList').dataset.html = list; }
+  $('upBtn').hidden = !newer;
+  $('upBtn').title = say || `Update to ${latest}`; $('upBtn').setAttribute('aria-label', $('upBtn').title);
+}
+async function askUpdate(path = '/update', opts) { up = await api(path, opts).catch(() => up); renderUpdate(); }
+async function getUpdate() {
+  await askUpdate('/update', { method: 'POST' });
+  while (['downloading', 'preparing'].includes(up.stage)) { await new Promise((r) => setTimeout(r, 400)); await askUpdate('/update?peek'); }
+}
+function showUpdates() { if (mode !== 'releases') showLeaf('releases'); } // also the Mac app's Check for Updates menu item
+$('upBtn').addEventListener('click', showUpdates);
+$('upAct').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-up]'); if (!b) return;
+  if (b.dataset.up === 'get') return getUpdate();
+  b.disabled = true;
+  if (b.dataset.up === 'check') { b.textContent = 'Checking…'; return askUpdate(); }
+  await flush(); // the page you were writing is saved before the app quits
+  window.webkit?.messageHandlers?.chrome?.postMessage('update');
+});
+askUpdate(); setInterval(askUpdate, 6 * 36e5);
+
+addEventListener('keydown', (ev) => { if (ev.key === 'Tab' && !ev.metaKey) document.documentElement.classList.add('keys'); }, true);
+addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'), true);
+window.addEventListener('resize', movePill);
+let wallCols = 0; // re-deal the card wall only when the number of columns changes
+window.addEventListener('resize', () => {
+  if (mode !== 'all' || view !== 'cards') return;
+  const c = Math.max(1, Math.floor(($('allBody').clientWidth + 16) / 266));
+  if (c !== wallCols) { wallCols = c; renderAll(); }
+});
+window.addEventListener('beforeunload', () => flush());
+document.fonts.ready.then(movePill); // tab widths change once Inter loads
+
+applySettings(); renderProvider(); refreshStatus();
+api('').then((d) => { d.forEach(learn); entries = d.filter((e) => !e.deleted).sort((a, b) => b.created - a.created); bin = d.filter((e) => e.deleted).sort((a, b) => b.deleted - a.deleted); showAllNow(); moodSoon(); });
+
+/* ---------- the AI reads each page's feeling in the background, for its ribbon and the filters ---------- */
+let moodTimer, moodBusy = false;
+const asked = new Set(); // pages Sage couldn't place get one more try each time the app opens
+const needsMood = (e) => e.id && !e.moodSet && e.body.trim() && (e.moodFor !== e.updated || (!e.mood && !asked.has(e.id)));
+function moodSoon(ms = 8000) { clearTimeout(moodTimer); moodTimer = setTimeout(readMoods, ms); } // wait for a pause in the writing; none once you've left the page
+async function readMoods() {
+  if (moodBusy || provider === 'off') return;
+  moodBusy = true;
+  try {
+    for (let e; provider !== 'off' && (e = entries.find(needsMood)); ) {
+      const r = await api('/' + e.id + '/mood', { method: 'POST', body: JSON.stringify({ provider }) }).catch(() => null);
+      if (!r) break; // signed out or offline: try again after the next save
+      Object.assign(e, r); learn(e); asked.add(e.id);
+      if (mode === 'look') { renderLook(); openTree(); }
+      if (mode === 'all') renderAll(false);
+      if (e === current) { $('quote').style.cssText = ribbonOf(e); tintGlow(); }
+    }
+  } finally { moodBusy = false; }
+}
+</script>
+</body>
+</html>
